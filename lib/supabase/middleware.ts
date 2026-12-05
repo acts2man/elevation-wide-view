@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
@@ -13,8 +14,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function updateSession(req: NextRequest, opts?: { withRole?: boolean }) {
   let res = NextResponse.next({ request: req });
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY,
     {
       cookies: {
         getAll: () => req.cookies.getAll(),
