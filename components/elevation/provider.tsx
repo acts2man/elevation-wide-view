@@ -1,12 +1,14 @@
 'use client';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Toaster } from '@/components/ui/sonner';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { uploadWithProgress } from '@/lib/supabase/upload';
-import { initialCourses, pick, type Course, type Language, type Localized } from './data';
+import { toast } from 'sonner';
+import { initialCourses, pick, type Course, type Language, type Localized, type Profile } from './data';
 
 type Note = { id: string; course: string; lesson: number; text: string };
+type ProfilePatch = { fullName?: string; language?: Language | null };
 type Role = 'admin' | 'member' | null;
 type SessionMediaPatch = { title?: string; videoUrl?: string; videoFile?: File; description?: string; image?: string; audioUrl?: string; audioName?: string };
 type StudyInput = { id?:string; title:string; description:string; category:Course['category']; status:Course['status'] };
@@ -15,11 +17,14 @@ type State = {
  courses:Course[]; setCourses:React.Dispatch<React.SetStateAction<Course[]>>;
  saveSession:(courseId:string,index:number,patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
  addSession:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
- user:User|null; role:Role; signOut:()=>Promise<void>;
- completed:string[]; complete:(key:string)=>void; notes:Note[]; saveNote:(note:Note)=>void;
+ coursesLoaded:boolean; saveCourseTitle:(courseId:string,language:Language,title:string)=>Promise<void>;
+ user:User|null; role:Role; profile:Profile; signOut:()=>Promise<void>;
+ updateProfile:(patch:ProfilePatch)=>Promise<void>; uploadAvatar:(file:File)=>Promise<void>; removeAvatar:()=>Promise<void>; changePassword:(password:string)=>Promise<void>;
+ completed:string[]; completedAt:Record<string,string>; complete:(key:string)=>void; notes:Note[]; saveNote:(note:Note)=>void;
 };
 const Context=createContext<State|null>(null);
 const PLACEHOLDER_TITLE:Localized=['New session','Nueva sesión','Neue Einheit'];
+const EMPTY_PROFILE:Profile={fullName:'',avatarUrl:'',language:null};
 
 type CourseRow = { id:string; title_en:string; title_es?:string|null; title_de?:string|null; subtitle_en?:string|null; subtitle_es?:string|null; subtitle_de?:string|null; description_en?:string|null; description_es?:string|null; description_de?:string|null; theme:string; category:string; status:string; lesson_count:number };
 
@@ -89,15 +94,20 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  const [courses,setCourses]=useState(initialCourses);
  const [user,setUser]=useState<User|null>(null);
  const [role,setRole]=useState<Role>(null);
+ const [profile,setProfile]=useState<Profile>(EMPTY_PROFILE);
+ const [coursesLoaded,setCoursesLoaded]=useState(false);
  const [completed,setCompleted]=useState<string[]>([]);
+ const [completedAt,setCompletedAt]=useState<Record<string,string>>({});
  const [notes,setNotes]=useState<Note[]>([]);
  const [savingSession,setSavingSession]=useState(false);
 
  useEffect(()=>{const saved=localStorage.getItem('elevation-language');if(saved==='en'||saved==='es'||saved==='de')setLanguage(saved)},[]);
+ const savedLanguageRef=useRef<string|null>(null);
+ useEffect(()=>{savedLanguageRef.current=localStorage.getItem('elevation-language')},[]);
 
  const loadAll=async()=>{
   const [{data:courseRows,error:courseErr},{data:mediaRows,error:mediaErr}]=await Promise.all([
-   supabase.from('courses').select('*'),
+   supabase.from('courses').select('*').order('created_at',{ascending:true}),
    supabase.from('session_media').select('*'),
   ]);
   setCourses(cs=>{
@@ -106,6 +116,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    if(!mediaErr&&mediaRows)next=applySessionRows(next,mediaRows as SessionRow[]);
    return next;
   });
+  if(!courseErr)setCoursesLoaded(true);
  };
  useEffect(()=>{
   loadAll();
@@ -114,59 +125,129 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   return ()=>{window.clearInterval(interval);window.removeEventListener('focus',loadAll)};
  },[]);
 
+ const applyProfileRow=(row:{role?:string|null;full_name?:string|null;avatar_url?:string|null;language?:string|null}|null)=>{
+  const r:Role=row?.role==='admin'?'admin':'member';
+  setRole(r);
+  document.cookie=`elevation_role=${r}; path=/; max-age=2592000; samesite=lax`;
+  const language=row?.language==='en'||row?.language==='es'||row?.language==='de'?row.language:null;
+  setProfile({fullName:row?.full_name??'',avatarUrl:row?.avatar_url??'',language});
+  // A saved account language applies on devices that haven't picked one themselves yet.
+  if(language&&!savedLanguageRef.current)setLanguage(language);
+ };
  const loadOwnData=async(uid:string)=>{
-  const [{data:progress},{data:noteRows}]=await Promise.all([
-   supabase.from('member_progress').select('course_id,lesson_index').eq('member_id',uid),
+  const [{data:profileRow},{data:progress},{data:noteRows}]=await Promise.all([
+   supabase.from('profiles').select('role,full_name,avatar_url,language').eq('id',uid).single(),
+   supabase.from('member_progress').select('course_id,lesson_index,completed_at').eq('member_id',uid),
    supabase.from('member_notes').select('course_id,lesson_index,text').eq('member_id',uid),
   ]);
-  if(progress)setCompleted(progress.map(p=>`${p.course_id}-${p.lesson_index}`));
-  if(noteRows)setNotes(noteRows.map(n=>({id:`${n.course_id}-${n.lesson_index}`,course:n.course_id,lesson:n.lesson_index,text:n.text})));
+  applyProfileRow(profileRow);
+  if(progress){
+   setCompleted(progress.map(p=>`${p.course_id}-${p.lesson_index}`));
+   setCompletedAt(Object.fromEntries(progress.map(p=>[`${p.course_id}-${p.lesson_index}`,p.completed_at as string])));
+  }
+  if(noteRows)setNotes(noteRows.filter(n=>n.text).map(n=>({id:`${n.course_id}-${n.lesson_index}`,course:n.course_id,lesson:n.lesson_index,text:n.text})));
  };
  useEffect(()=>{
   supabase.auth.getSession().then(({data})=>{
    const u=data.session?.user??null;setUser(u);
-   if(u){
-    supabase.from('profiles').select('role').eq('id',u.id).single().then(({data:p})=>{const r=(p?.role as Role)??'member';setRole(r);document.cookie=`elevation_role=${r}; path=/; max-age=2592000; samesite=lax`});
-    loadOwnData(u.id);
-   }
+   if(u)loadOwnData(u.id);
   });
   const {data:sub}=supabase.auth.onAuthStateChange((_event,session)=>{
    const u=session?.user??null;setUser(u);
-   if(u){
-    supabase.from('profiles').select('role').eq('id',u.id).single().then(({data:p})=>{const r=(p?.role as Role)??'member';setRole(r);document.cookie=`elevation_role=${r}; path=/; max-age=2592000; samesite=lax`});
-    loadOwnData(u.id);
-   }else{setRole(null);setCompleted([]);setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
+   if(u)loadOwnData(u.id);
+   else{setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
   });
   return ()=>sub.subscription.unsubscribe();
  },[]);
 
  useEffect(()=>{document.documentElement.lang=lang},[lang]);
- const setLang=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v)};
+ const setLang=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v};
  const tr=(en:string,es:string,de:string)=>pick([en,es,de],lang);
 
  const complete=(key:string)=>{
+  if(!user)return;
   const wasComplete=completed.includes(key);
   setCompleted(old=>wasComplete?old.filter(k=>k!==key):[...old,key]);
-  if(!user)return;
+  setCompletedAt(old=>{const n={...old};if(wasComplete)delete n[key];else n[key]=new Date().toISOString();return n});
   const [courseId,lessonIndexStr]=key.split(/-(\d+)$/);
   const lessonIndex=Number(lessonIndexStr);
-  if(wasComplete)supabase.from('member_progress').delete().match({member_id:user.id,course_id:courseId,lesson_index:lessonIndex});
-  else supabase.from('member_progress').insert({member_id:user.id,course_id:courseId,lesson_index:lessonIndex});
+  const request=wasComplete
+   ?supabase.from('member_progress').delete().match({member_id:user.id,course_id:courseId,lesson_index:lessonIndex})
+   :supabase.from('member_progress').insert({member_id:user.id,course_id:courseId,lesson_index:lessonIndex});
+  Promise.resolve(request).then(({error})=>{
+   if(!error)return;
+   console.error(error);
+   setCompleted(old=>wasComplete?[...old,key]:old.filter(k=>k!==key));
+   toast.error(tr('Could not save your progress. Please try again.','No se pudo guardar tu progreso. Inténtalo de nuevo.','Dein Fortschritt konnte nicht gespeichert werden. Bitte versuche es erneut.'));
+  });
  };
  const saveNote=(note:Note)=>{
-  setNotes(old=>[...old.filter(n=>n.id!==note.id),note]);
   if(!user)return;
-  supabase.from('member_notes').upsert({member_id:user.id,course_id:note.course,lesson_index:note.lesson,text:note.text,updated_at:new Date().toISOString()});
+  setNotes(old=>[...old.filter(n=>n.id!==note.id),note]);
+  Promise.resolve(supabase.from('member_notes').upsert({member_id:user.id,course_id:note.course,lesson_index:note.lesson,text:note.text,updated_at:new Date().toISOString()})).then(({error})=>{
+   if(!error)return;
+   console.error(error);
+   toast.error(tr('Could not save your note. Please try again.','No se pudo guardar tu nota. Inténtalo de nuevo.','Deine Notiz konnte nicht gespeichert werden. Bitte versuche es erneut.'));
+  });
  };
  const signOut=async()=>{await supabase.auth.signOut()};
+
+ const updateProfile=async(patch:ProfilePatch)=>{
+  if(!user)throw new Error('Not signed in');
+  const row:Record<string,unknown>={};
+  if(patch.fullName!==undefined)row.full_name=patch.fullName.trim();
+  if(patch.language!==undefined)row.language=patch.language;
+  const {error}=await supabase.from('profiles').update(row).eq('id',user.id);
+  if(error)throw error;
+  if(patch.fullName!==undefined)await supabase.auth.updateUser({data:{full_name:patch.fullName.trim()}});
+  setProfile(p=>({...p,...(patch.fullName!==undefined?{fullName:patch.fullName.trim()}:{}),...(patch.language!==undefined?{language:patch.language}:{})}));
+ };
+ const uploadAvatar=async(file:File)=>{
+  if(!user)throw new Error('Not signed in');
+  if(!file.type.startsWith('image/'))throw new Error('Please choose an image file.');
+  if(file.size>5*1024*1024)throw new Error('Please choose an image under 5 MB.');
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+  const path=`${user.id}/avatar-${Date.now()}.${ext}`;
+  const {error:uploadError}=await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,cacheControl:'3600'});
+  if(uploadError)throw uploadError;
+  const url=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  const {error}=await supabase.from('profiles').update({avatar_url:url}).eq('id',user.id);
+  if(error)throw error;
+  setProfile(p=>({...p,avatarUrl:url}));
+  // Tidy up earlier photos so the bucket doesn't fill with unused files.
+  const {data:old}=await supabase.storage.from('avatars').list(user.id);
+  const stale=(old??[]).map(f=>`${user.id}/${f.name}`).filter(n=>n!==path);
+  if(stale.length)await supabase.storage.from('avatars').remove(stale);
+ };
+ const removeAvatar=async()=>{
+  if(!user)throw new Error('Not signed in');
+  const {error}=await supabase.from('profiles').update({avatar_url:null}).eq('id',user.id);
+  if(error)throw error;
+  setProfile(p=>({...p,avatarUrl:''}));
+  const {data:old}=await supabase.storage.from('avatars').list(user.id);
+  const all=(old??[]).map(f=>`${user.id}/${f.name}`);
+  if(all.length)await supabase.storage.from('avatars').remove(all);
+ };
+ const changePassword=async(password:string)=>{
+  const {error}=await supabase.auth.updateUser({password});
+  if(error)throw error;
+ };
+ const saveCourseTitle=async(courseId:string,language:Language,title:string)=>{
+  const col=`title_${language}`;
+  const {error}=await supabase.from('courses').update({[col]:title,updated_at:new Date().toISOString()}).eq('id',courseId);
+  if(error)throw error;
+  const idx=language==='en'?0:language==='es'?1:2;
+  setCourses(old=>old.map(c=>{if(c.id!==courseId)return c;const t=[...c.title] as Localized;t[idx]=title;return {...c,title:t}}));
+ };
 
  const addSession=async(courseId:string)=>{
   const course=courses.find(c=>c.id===courseId);
   if(!course)return;
   const nextCount=course.lessons.length+1;
   setCourses(old=>old.map(c=>c.id!==courseId?c:{...c,count:nextCount,lessons:[...c.lessons,[...PLACEHOLDER_TITLE] as Localized]}));
-  await supabase.from('courses').update({lesson_count:nextCount,updated_at:new Date().toISOString()}).eq('id',courseId);
+  const {error}=await supabase.from('courses').update({lesson_count:nextCount,updated_at:new Date().toISOString()}).eq('id',courseId);
   await loadAll();
+  if(error){toast.error(tr('Could not add the session. Please try again.','No se pudo añadir la sesión. Inténtalo de nuevo.','Die Einheit konnte nicht hinzugefügt werden. Bitte versuche es erneut.'))}
  };
 
  const saveStudy=async(input:StudyInput)=>{
@@ -194,7 +275,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    });
    return [...old,{id,title:[input.title,input.title,input.title],subtitle:[input.description,input.description,input.description],description:[input.description,input.description,input.description],count:0,theme:'foundation',category:input.category,status:input.status,lessons:[]}];
   });
-  await supabase.from('courses').upsert(row,{onConflict:'id'});
+  const {error}=await supabase.from('courses').upsert(row,{onConflict:'id'});
+  if(error){await loadAll();throw error}
   await loadAll();
  };
 
@@ -246,6 +328,6 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   }finally{setSavingSession(false)}
  };
 
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,user,role,signOut,completed,complete,notes,saveNote}}>{children}<Toaster position="bottom-right" richColors /></Context.Provider>
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,coursesLoaded,saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}>{children}<Toaster position="bottom-right" richColors /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}
