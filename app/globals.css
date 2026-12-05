@@ -181,3 +181,35 @@
 .instructor-mini.large small{font-size:11px}
 .instructor-mini.large strong{font-size:16px;margin-top:3px}
 @media(max-width:767px){.lesson-heading-teacher{align-items:center;flex-direction:row;justify-content:space-between;width:100%}.instructor-mini.large{gap:10px}.instructor-mini.large .avatar{width:40px;height:40px;font-size:13px}.instructor-mini.large strong{font-size:14px}}
+
+/* Member sidebar: collapsible "Courses" group */
+.side-courses-trigger{width:100%;cursor:pointer}
+.side-courses-trigger .side-chevron{margin-left:auto;width:16px!important;height:16px!important;transition:transform .2s}
+.side-courses-trigger .side-chevron[data-open=true]{transform:rotate(180deg)}
+.side-sub{margin:2px 0 8px 22px!important;padding:2px 0 2px 12px!important;border-left:1px solid #ffffff1c!important;gap:2px!important}
+.side-sub-link{height:auto!important;min-height:34px;padding:7px 10px!important;color:#a9b9bc!important;font-size:13px!important;line-height:1.3;white-space:normal!important}
+.side-sub-link span:last-child{white-space:normal!important}
+.side-sub-link svg{width:15px!important;height:15px!important;color:#91a6ac!important}
+.side-sub-link:hover{background:#213841!important;color:#f5efe0!important}
+.side-sub-link[data-active=true]{background:#2c4149!important;color:#e9d6b1!important}
+
+/* Settings, profile photo and members table */
+.settings-stack{display:flex;flex-direction:column;gap:22px;max-width:760px}
+.photo-row{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.photo-row .profile-avatar{width:92px;height:92px}
+.photo-row .profile-avatar [data-slot='avatar-fallback']{font-size:26px}
+.photo-actions{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.photo-actions small{color:#768570;font-size:12px}
+.photo-buttons{display:flex;gap:10px;flex-wrap:wrap}
+.profile-form{display:flex;flex-direction:column;gap:18px}
+.profile-form label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500;color:#41584c}
+.profile-form label small{color:#768570;font-weight:400;font-size:12px}
+.profile-form input[readonly]{background:#f1f4f1;color:#6e7d75}
+.profile-form .form-footer{justify-content:flex-start}
+.member-cell .profile-avatar{flex-shrink:0}
+.members-stats{display:flex;gap:10px;flex-wrap:wrap}
+.empty-note{color:#768570;font-size:13px}
+.activity-empty{display:grid;place-items:center;height:100%;color:#85918b;font-size:14px;text-align:center}
+@keyframes elevation-spin{to{transform:rotate(360deg)}}
+.spin{animation:elevation-spin 1s linear infinite}
+.settings-heading{font-size:18px;margin-bottom:14px}
