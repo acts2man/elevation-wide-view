@@ -14,10 +14,9 @@ import { supabaseBrowser } from '@/lib/supabase/client';
  * sidebar links on a phone, where the sidebar is a slide-out menu) are skipped or use a fallback.
  *
  * "Seen" is remembered on the account (auth user metadata `tour_done`) and in localStorage, so it
- * shows once per member. Accounts created before the tour launched never see it automatically;
- * anyone can replay it with the "Tour" button in the top bar.
+ * shows once per member, automatically on their first visit to the dashboard after the tour shipped
+ * (existing members included); anyone can replay it with the "Tour" button in the top bar.
  */
-const TOUR_LAUNCH = Date.parse('2026-12-19T00:00:00Z');
 const REPLAY_FLAG = 'elevation-tour-replay';
 const START_EVENT = 'elevation:start-tour';
 const ADMIN_START_EVENT = 'elevation:start-admin-tour';
@@ -326,10 +325,9 @@ function TourRunner({ steps, index, setIndex, finish, final, firstName }: {
 /** Mounted in the member shell. Starts itself for new members on /member, or when "Tour" is pressed. */
 export function MemberTour() {
   const { tr, user, profile, coursesLoaded, courses, completed } = useElevation();
-  const isNew = !!user && Date.parse(user.created_at) >= TOUR_LAUNCH;
   const { open, steps, index, setIndex, finish } = useTour({
     steps: STEPS, metaKey: 'tour_done', storageKey: 'elevation-tour-done', startEvent: START_EVENT, replayFlag: REPLAY_FLAG,
-    home: '/member', ready: coursesLoaded, eligible: isNew,
+    home: '/member', ready: coursesLoaded, eligible: !!user,
   });
   if (!open || !steps.length) return null;
   const firstCourse = courses.find(c => c.status !== 'draft' && c.lessons.length > 0);
