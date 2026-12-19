@@ -1,7 +1,14 @@
 export type Language = 'en' | 'es' | 'de';
 export type Localized = [string, string, string];
 export const pick = (text: Localized, lang: Language) => text[lang === 'en' ? 0 : lang === 'es' ? 1 : 2];
-export type Course = { id: string; title: Localized; subtitle: Localized; description: Localized; count: number; theme: string; category: 'foundations' | 'new-testament' | 'prophecy'; status: 'preview' | 'draft'; lessons: Localized[]; videos?: string[]; images?: string[]; descriptions?: Localized[]; audio?: string[]; audioNames?: string[] };
+/** A study category (admins can add and delete these). `id` is what courses.category stores. */
+export type Category = { id: string; name: Localized; position: number };
+export const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'foundations', name: ['Foundations', 'Fundamentos', 'Grundlagen'], position: 1 },
+  { id: 'new-testament', name: ['New Testament', 'Nuevo Testamento', 'Neues Testament'], position: 2 },
+  { id: 'prophecy', name: ['Prophecy', 'Profecía', 'Prophetie'], position: 3 },
+];
+export type Course = { id: string; title: Localized; subtitle: Localized; description: Localized; count: number; theme: string; category: string; status: 'preview' | 'draft'; lessons: Localized[]; videos?: string[]; images?: string[]; descriptions?: Localized[]; audio?: string[]; audioNames?: string[] };
 /** Hosted video link for a session (index-aligned with lessons). Accepts a direct file URL (mp4/webm/m3u8), a YouTube link, or a Vimeo link. */
 export const lessonVideo = (course: Course, index: number) => (course.videos?.[index] ?? '').trim();
 /** Custom graphic shown behind the player for a session (index-aligned with lessons). A URL or an uploaded data URL. */

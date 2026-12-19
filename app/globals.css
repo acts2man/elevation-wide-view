@@ -264,3 +264,20 @@
 .tour-finish{display:block;margin:12px auto 0;background:none;border:0;font-size:12px;color:#798579;text-decoration:underline}
 .tour-btn:focus-visible,.tour-close:focus-visible,.tour-finish:focus-visible{outline:3px solid #b49a6c;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.tour-spot,.tour-card{transition:none}}
+
+/* Study editor: add / delete categories */
+.category-tools{display:grid;gap:12px;margin-top:-4px}
+.category-toggle{justify-self:start;display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:2px 0;color:#9b7844;font:600 13px/1.2 inherit;cursor:pointer}
+.category-toggle svg{width:14px;height:14px}
+.category-toggle:hover{text-decoration:underline}
+.category-manager{display:grid;gap:12px;padding:14px;border:1px solid #dce3df;border-radius:12px;background:#fff}
+.category-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.category-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border:1px solid #dce3df;border-radius:999px;background:#f6f7f5;color:#203f4b;font-size:13px}
+.category-chip small{color:#76836f;font-size:11px}
+.category-chip button{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#76836f;cursor:pointer}
+.category-chip button:hover:not(:disabled){background:#e8d5d0;color:#8a3b2b}
+.category-chip button:disabled{opacity:.35;cursor:not-allowed}
+.category-chip button svg{width:13px;height:13px}
+.category-add{display:flex;gap:8px;align-items:center}
+.category-add input{flex:1;min-width:0}
+.category-note{margin:0;color:#76836f;font-size:12px;line-height:1.45}
