@@ -1,7 +1,21 @@
-# Supabase auth emails and dashboard settings
+# Account emails and Supabase dashboard settings
 
-These files are the branded email bodies for the Elevation site. They live here so they are versioned,
-but Supabase only uses what is pasted into the dashboard — nothing in this folder is deployed automatically.
+## How the emails are sent now
+
+The **confirm sign-up** and **reset password** emails are sent by the site itself, not by Supabase:
+the `send-auth-email` edge function (`supabase/functions/send-auth-email`) asks Supabase to generate the
+secure link, then emails it through Resend from **Elevation Bible Study <noreply@mailappsender.com>**
+(reply-to rocktorock8@gmail.com) in the site's branding, in English, Spanish or German.
+The link lands on `/auth/confirm` or `/reset-password` with a one-time token that the page verifies.
+
+Requirements: the `RESEND_API_KEY` secret on the Supabase project (the contact form uses the same one), and
+the site's origin listed under **Authentication → URL Configuration → Redirect URLs** (section 1 below) —
+the function only ever links to an origin Supabase has approved.
+
+Because of this, the dashboard email templates and SMTP settings below are **optional**. They only matter
+for emails the site doesn't send itself (none today), or if you ever switch back to Supabase-sent emails.
+`confirm-signup.html` and `reset-password.html` are kept in the same branding for that case.
+
 
 ## 1. URL Configuration (one time)
 

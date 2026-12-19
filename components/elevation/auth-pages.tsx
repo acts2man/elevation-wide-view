@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useElevation } from './provider';
 import { PublicHeader, Eyebrow } from './shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { RECOVERY_FLAG, readUrlAuthError, resendConfirmation } from '@/lib/supabase/auth-urls';
+import { RECOVERY_FLAG, readUrlAuthError, readEmailToken, verifyEmailToken, resendConfirmation } from '@/lib/supabase/auth-urls';
 
 const MIN_PASSWORD = 6; // matches the sign-up form and Settings
 
@@ -35,7 +35,7 @@ export function AuthArt() {
  * by clicking repeatedly.
  */
 export function ResendButton({ email }: { email: string }) {
-  const { tr } = useElevation();
+  const { tr, lang } = useElevation();
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
@@ -46,8 +46,8 @@ export function ResendButton({ email }: { email: string }) {
   const send = async () => {
     setState('sending');
     try {
-      const { error } = await resendConfirmation(email);
-      if (error) { console.error(error); setState('error'); } else setState('sent');
+      const result = await resendConfirmation(email, lang);
+      setState(result.ok ? 'sent' : 'error');
     } catch (err) {
       console.error(err);
       setState('error');
@@ -95,6 +95,19 @@ export function ResetPasswordPage() {
     // Expired / already-used links come back with ?error=… or #error=… — show them, not a blank form.
     // Read now: Supabase may rewrite the URL while it initialises.
     const urlError = readUrlAuthError();
+
+    // Link from our reset email: ?token_hash=…&type=recovery. Verify it (that signs the person into a short-lived
+    // recovery session) and show the form — or the expired-link screen if it was already used or timed out.
+    const emailToken = readEmailToken();
+    if (emailToken?.type === 'recovery' && !urlError) {
+      sessionStorage.setItem(RECOVERY_FLAG, '1');
+      window.history.replaceState(null, '', window.location.pathname);
+      verifyEmailToken(emailToken.tokenHash, 'recovery').then(({ ok }) => {
+        if (!ok) sessionStorage.removeItem(RECOVERY_FLAG);
+        setPhase(p => (p === 'checking' || p === 'invalid' ? (ok ? 'ready' : 'invalid') : p));
+      });
+      return;
+    }
 
     // Remember that this visit came from a recovery link (hash tokens or PKCE ?code=) so that a
     // refresh, or the event firing before this screen mounted, can't lose it.
@@ -242,6 +255,16 @@ export function ConfirmEmailPage() {
     if (started.current) return;
     started.current = true;
     const urlError = readUrlAuthError();
+    // Link from our confirmation email: ?token_hash=…&type=signup. Verifying it confirms the address and signs the member in.
+    const emailToken = readEmailToken();
+    if (emailToken && emailToken.type !== 'recovery' && !urlError) {
+      window.history.replaceState(null, '', window.location.pathname);
+      verifyEmailToken(emailToken.tokenHash, emailToken.type).then(({ ok }) => {
+        setExpired(!ok);
+        setPhase(ok ? 'confirmed' : 'unknown');
+      });
+      return;
+    }
     supabaseBrowser().auth.getSession().then(({ data }) => {
       // The session is established only if the link was opened in the browser that signed up
       // (PKCE). Otherwise the email is still confirmed, but the member needs to sign in themselves.

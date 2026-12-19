@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useElevation } from './provider';
 import { PublicHeader, PublicFooter, Eyebrow, CourseCard, VideoModal } from './shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { resetPasswordRedirect, confirmEmailRedirect } from '@/lib/supabase/auth-urls';
+import { sendAuthEmail } from '@/lib/supabase/auth-urls';
 import { AuthArt, ResendButton } from './auth-pages';
 export function HomePage(){const {tr,lang,setLang,courses}=useElevation();const [video,setVideo]=useState(false);const principles=[
  [tr('Context first','El contexto primero','Kontext zuerst'),tr('Read each passage inside the argument it belongs to.','Lee cada pasaje dentro del argumento al que pertenece.','Lies jeden Abschnitt in seinem Zusammenhang.')],
@@ -28,7 +28,7 @@ export function withTimeout<T>(promise:PromiseLike<T>,ms:number):Promise<T>{
  return Promise.race([Promise.resolve(promise),new Promise<T>((_,reject)=>setTimeout(()=>reject(new Error('Request timed out.')),ms))]);
 }
 export function LoginPage(){
- const {tr}=useElevation();
+ const {tr,lang}=useElevation();
  const router=useRouter();
  const params=useSearchParams();
  const [mode,setMode]=useState<'signin'|'forgot'|'sent'>(params.get('forgot')?'forgot':'signin');
@@ -68,12 +68,10 @@ export function LoginPage(){
  const sendReset=async(e:React.FormEvent)=>{
   e.preventDefault();setSubmitting(true);setError('');
   try{
-   // redirectTo is built from the current origin so the email link works on production, previews and
-   // custom domains alike — it must never fall back to the Supabase default (localhost).
-   const {error:resetError}=await withTimeout(supabaseBrowser().auth.resetPasswordForEmail(resetEmail.trim(),{redirectTo:resetPasswordRedirect()}),20000);
-   if(resetError){
-    console.error(resetError);
-    setError(resetError.code==='over_email_send_rate_limit'||resetError.status===429
+   // Sent by our own email function (branded, from Elevation Bible Study); the link goes to this site's origin.
+   const result=await withTimeout(sendAuthEmail({action:'recovery',email:resetEmail,language:lang}),20000);
+   if(!result.ok){
+    setError(result.status===429
      ?tr('Too many requests. Please wait a minute before trying again.','Demasiadas solicitudes. Espera un minuto antes de intentarlo de nuevo.','Zu viele Anfragen. Bitte warte eine Minute, bevor du es erneut versuchst.')
      :tr('We couldn’t send the reset email. Check the address and try again.','No pudimos enviar el correo. Revisa la dirección e inténtalo de nuevo.','Die E-Mail konnte nicht gesendet werden. Prüfe die Adresse und versuche es erneut.'));
     return;
@@ -104,10 +102,16 @@ export function SignupPage(){
  const submit=async(e:React.FormEvent)=>{
   e.preventDefault();setSubmitting(true);setError('');
   try{
-   const supabase=supabaseBrowser();
-   const {data,error:signUpError}=await withTimeout(supabase.auth.signUp({email,password,options:{data:{full_name:name.trim(),language:lang},emailRedirectTo:confirmEmailRedirect()}}),20000);
-   if(signUpError){setError(signUpError.message);return}
-   if(data.session){router.push('/member');router.refresh();return}
+   // The account is created and the (branded) confirmation email is sent by our own email function.
+   const result=await withTimeout(sendAuthEmail({action:'signup',email,password,name,language:lang}),25000);
+   if(!result.ok){
+    setError(result.code==='weak_password'
+     ?(result.error||tr('That password is too easy to guess. Try a longer one.','Esa contraseña es demasiado fácil de adivinar. Prueba una más larga.','Dieses Passwort ist zu leicht zu erraten. Versuche ein längeres.'))
+     :result.status===429
+      ?tr('Too many requests. Please wait a few minutes and try again.','Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.','Zu viele Anfragen. Bitte warte einige Minuten und versuche es erneut.')
+      :tr('We couldn’t create your account. Please try again.','No pudimos crear tu cuenta. Inténtalo de nuevo.','Dein Konto konnte nicht erstellt werden. Bitte versuche es erneut.'));
+    return;
+   }
    setSent(true);
   }catch(err){
    console.error(err);
