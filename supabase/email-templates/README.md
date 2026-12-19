@@ -18,27 +18,38 @@ The site asks Supabase to send people to `/reset-password` (password reset) and 
 (sign-up confirmation), both built from the page's own origin. If an origin is missing from the list,
 Supabase quietly redirects to the Site URL instead.
 
-## 2. Email templates
+## 2. Sender name and address (this is what removes "Supabase Auth")
 
-Supabase dashboard → **Authentication → Email Templates**
+The name people see in their inbox ("Supabase Auth") comes from Supabase's built-in email sender. Replace it
+with Resend, using the same verified domain the contact form uses:
 
-| Template | Paste this file | Suggested subject |
+Supabase dashboard → **Authentication → Emails → SMTP Settings** (older dashboards: Authentication → SMTP Settings) → turn on **Enable custom SMTP** and enter:
+
+| Field | Value |
+| --- | --- |
+| Sender email | `noreply@mailappsender.com` |
+| Sender name | `Elevation Bible Study` |
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | your Resend API key (the same one used for the contact form) |
+
+Save. This also lifts Supabase's built-in rate limit on auth emails.
+
+## 3. Email templates
+
+Supabase dashboard → **Authentication → Emails → Templates** (older dashboards: Authentication → Email Templates)
+
+| Template | Paste this file | Subject |
 | --- | --- | --- |
-| Confirm signup | `confirm-signup.html` | Confirm your email for Elevation Bible Study |
-| Reset password | `reset-password.html` | Reset your Elevation password |
+| Confirm signup | `confirm-signup.html` | Confirm your email — Elevation Bible Study |
+| Reset password | `reset-password.html` | Reset your password — Elevation Bible Study |
 
-Keep `{{ .ConfirmationURL }}` as the link in both — never hard-code a URL. The logo is loaded from
-`{{ .SiteURL }}/images/elevation-logo.png`, so the Site URL must be the live domain.
+Both match the contact-form emails (same header, gold accents, "not monitored — hit reply" footer). Keep
+`{{ .ConfirmationURL }}` as the link — never hard-code a URL. Templates are English only; Supabase has no
+per-user language for them.
 
-Templates are single-language (English); Supabase has no per-user language for them.
-
-## 3. Sign-in settings to check
+## 4. Sign-in settings to check
 
 **Authentication → Sign In / Providers → Email**: keep **Confirm email** on so new members must confirm
 before they can sign in.
-
-## 4. Sender address (recommended)
-
-Supabase's built-in email sender is rate-limited (a few emails per hour) and meant for testing. For real
-sign-ups connect your own SMTP provider (Resend, Postmark, SendGrid…) under **Authentication → SMTP Settings**
-so emails come from your domain and aren't throttled or sent to spam.

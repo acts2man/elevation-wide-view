@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -79,6 +80,7 @@ type ResetPhase = 'checking' | 'ready' | 'invalid' | 'done';
  */
 export function ResetPasswordPage() {
   const { tr } = useElevation();
+  const router = useRouter();
   const [phase, setPhase] = useState<ResetPhase>('checking');
   const [linkError, setLinkError] = useState('');
   const [password, setPassword] = useState('');
@@ -122,6 +124,15 @@ export function ResetPasswordPage() {
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
+
+  // Backing out: end the temporary recovery session so nobody is left half signed in, then go to login.
+  const cancel = async () => {
+    setSubmitting(true);
+    try { await supabaseBrowser().auth.signOut(); } catch (err) { console.error(err); }
+    sessionStorage.removeItem(RECOVERY_FLAG);
+    window.history.replaceState(null, '', window.location.pathname);
+    router.push('/login');
+  };
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -197,6 +208,7 @@ export function ResetPasswordPage() {
             <button className="button dark" type="submit" disabled={submitting || !password || !confirm}>
               {submitting ? tr('Updating…', 'Actualizando…', 'Aktualisieren…') : tr('Update password', 'Actualizar contraseña', 'Passwort aktualisieren')}<Check />
             </button>
+            <p className="small-note"><button type="button" className="auth-link" onClick={cancel} disabled={submitting}>← {tr('Back to sign in', 'Volver a iniciar sesión', 'Zurück zur Anmeldung')}</button></p>
           </form>
         )}
         {phase === 'done' && (
