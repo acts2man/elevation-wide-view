@@ -6,7 +6,7 @@ A multilingual site with a public ministry website, member learning room, and ad
 
 - `/`: Public site, study approach, membership options (everything is free), language selection, and teacher biography.
 - `/studies`: Searchable course library with category filters.
-- `/contact`: Multilingual contact form with validation and a message-review preview; no messages are sent yet.
+- `/contact`: Multilingual contact form. Messages are saved to `contact_messages` and emailed through the `send-contact-message` Supabase edge function (Resend, from Elevation Bible Study); the sender gets a confirmation email.
 - `/signup`, `/login`: Members create their own account (name, email, password) and sign in. New accounts confirm their email first; the link lands on `/auth/confirm`, and the confirmation email can be re-sent from the sign-up and sign-in screens. "Forgot password?" on `/login` swaps the panel to a reset form and emails a link to `/reset-password`, where the member sets a new password and is signed out to log in again. Supabase dashboard settings and the branded email templates are in `supabase/email-templates/`.
 - `/member`: Member overview with real progress, notes and a weekly rhythm built from completed sessions.
 - `/member/studies`: All courses. The sidebar **Courses** menu drops down to each course; picking one opens its lessons.
@@ -21,7 +21,7 @@ A multilingual site with a public ministry website, member learning room, and ad
 
 ## Data and launch boundary
 
-All data lives in Supabase (project in `.env.local.example`): `courses`, `session_media`, `profiles`, `member_progress`, `member_notes`, and the `session-media` and `avatars` storage buckets. Row Level Security keeps members to their own notes, progress and profile (they cannot change their own role) and lets administrators read all profiles and progress. There is no sample data bundled with the site. Language is a device preference in localStorage, and a signed-in member's saved language applies on new devices. There is no payment collection; the contact form does not send messages yet.
+All data lives in Supabase (project in `.env.local.example`): `courses`, `session_media`, `profiles`, `member_progress`, `member_notes`, and the `session-media` and `avatars` storage buckets. Row Level Security keeps members to their own notes, progress and profile (they cannot change their own role) and lets administrators read all profiles and progress. There is no sample data bundled with the site. Language is a device preference in localStorage, and a signed-in member's saved language applies on new devices. There is no payment collection; contact messages are emailed to the ministry inbox and stored in `contact_messages` (see `supabase/functions/send-contact-message`).
 
 ## Content and imagery
 

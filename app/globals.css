@@ -226,3 +226,8 @@
 .login-form>p strong{color:#2c4634;font-weight:600;word-break:break-word}
 .login-form>.auth-link{display:inline-block;margin-bottom:2px}
 .login-form .small-note .auth-link{margin-top:0}
+.contact-sent{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px 0}
+.contact-sent>svg{width:34px;height:34px;color:#9b7844}
+.contact-sent h3{font-size:26px}
+.contact-sent p{color:#748075}
+.contact-sent p strong{color:#2c4634;font-weight:600;word-break:break-word}
