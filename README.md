@@ -7,7 +7,7 @@ A multilingual site with a public ministry website, member learning room, and ad
 - `/`: Public site, study approach, membership options (everything is free), language selection, and teacher biography.
 - `/studies`: Searchable course library with category filters.
 - `/contact`: Multilingual contact form with validation and a message-review preview; no messages are sent yet.
-- `/signup`, `/login`: Members create their own account (name, email, password) and sign in. Confirmation emails are controlled by the Supabase Auth settings.
+- `/signup`, `/login`: Members create their own account (name, email, password) and sign in. New accounts confirm their email first; the link lands on `/auth/confirm`, and the confirmation email can be re-sent from the sign-up and sign-in screens. "Forgot password?" on `/login` swaps the panel to a reset form and emails a link to `/reset-password`, where the member sets a new password and is signed out to log in again. Supabase dashboard settings and the branded email templates are in `supabase/email-templates/`.
 - `/member`: Member overview with real progress, notes and a weekly rhythm built from completed sessions.
 - `/member/studies`: All courses. The sidebar **Courses** menu drops down to each course; picking one opens its lessons.
 - `/member/lesson/[course]`: Curriculum, inline video player, lesson completion, notes, and audio downloads.

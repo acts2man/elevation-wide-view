@@ -2,7 +2,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Toaster } from '@/components/ui/sonner';
+import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { RECOVERY_FLAG } from '@/lib/supabase/auth-urls';
 import { uploadWithProgress } from '@/lib/supabase/upload';
 import { toast } from 'sonner';
 import { initialCourses, pick, type Course, type Language, type Localized, type Profile } from './data';
@@ -90,6 +92,7 @@ function dataUrlToBlob(dataUrl:string):{blob:Blob;ext:string}{
 
 export function ElevationProvider({children}:{children:ReactNode}) {
  const supabase=supabaseBrowser();
+ const router=useRouter();
  const [lang,setLanguage]=useState<Language>('en');
  const [courses,setCourses]=useState(initialCourses);
  const [user,setUser]=useState<User|null>(null);
@@ -152,7 +155,14 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    const u=data.session?.user??null;setUser(u);
    if(u)loadOwnData(u.id);
   });
-  const {data:sub}=supabase.auth.onAuthStateChange((_event,session)=>{
+  const {data:sub}=supabase.auth.onAuthStateChange((event,session)=>{
+   if(event==='PASSWORD_RECOVERY'){
+    // A reset-password email link was opened: Supabase created a short-lived recovery session. Send the
+    // person to the set-new-password screen (never the member area), wherever the link landed.
+    sessionStorage.setItem(RECOVERY_FLAG,'1');
+    if(window.location.pathname!=='/reset-password')router.replace('/reset-password');
+   }
+   if(event==='SIGNED_OUT')sessionStorage.removeItem(RECOVERY_FLAG);
    const u=session?.user??null;setUser(u);
    if(u)loadOwnData(u.id);
    else{setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}

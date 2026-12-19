@@ -213,3 +213,16 @@
 @keyframes elevation-spin{to{transform:rotate(360deg)}}
 .spin{animation:elevation-spin 1s linear infinite}
 .settings-heading{font-size:18px;margin-bottom:14px}
+
+/* Account screens: forgot password, reset password, email confirmation */
+.auth-link{background:none;border:0;padding:0;color:#2c4634;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.auth-link:hover{color:#9b7844}
+.auth-link:disabled{color:#98a39a;text-decoration:none;cursor:not-allowed}
+.auth-row{display:flex;justify-content:flex-end;margin:-6px 0 18px}
+.auth-notice{background:#eef3ea;border:1px solid #d9e7cb;color:#2c4634;font-size:13px;line-height:1.55;border-radius:6px;padding:11px 14px;margin-top:12px}
+.auth-resend{margin:2px 0 6px}
+.auth-resend .auth-error{margin:10px 0 0}
+.auth-resend-block{margin-top:34px;padding-top:26px;border-top:1px solid #e3e7e5}
+.login-form>p strong{color:#2c4634;font-weight:600;word-break:break-word}
+.login-form>.auth-link{display:inline-block;margin-bottom:2px}
+.login-form .small-note .auth-link{margin-top:0}
