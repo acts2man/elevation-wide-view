@@ -226,3 +226,58 @@
 .login-form>p strong{color:#2c4634;font-weight:600;word-break:break-word}
 .login-form>.auth-link{display:inline-block;margin-bottom:2px}
 .login-form .small-note .auth-link{margin-top:0}
+.contact-sent{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px 0}
+.contact-sent>svg{width:34px;height:34px;color:#9b7844}
+.contact-sent h3{font-size:26px}
+.contact-sent p{color:#748075}
+.contact-sent p strong{color:#2c4634;font-weight:600;word-break:break-word}
+
+/* First-visit dashboard tour */
+.tour-anchor{display:inline-flex}
+.tour-launch{display:inline-flex;align-items:center;gap:7px;background:transparent;border:1px solid #d6dfd7;color:#2c4634;font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;transition:background .2s,border-color .2s}
+.tour-launch:hover{background:#eef3ea;border-color:#b9c9b4}
+.tour-launch svg{width:15px;height:15px;color:#9b7844}
+@media(max-width:520px){.tour-launch span{display:none}.tour-launch{padding:8px}}
+.tour-root{position:fixed;inset:0;z-index:90}
+.tour-dim{position:absolute;inset:0;background:#14252ea8}
+.tour-spot{position:absolute;border-radius:12px;box-shadow:0 0 0 9999px #14252ea8,0 0 0 2px #d9c39b;transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease;pointer-events:none}
+.tour-card{position:absolute;background:#fff;border-radius:12px;padding:24px 24px 20px;box-shadow:0 18px 60px #14252e55;font-family:'DM Sans',sans-serif;color:#14252e;transition:left .35s ease,top .35s ease}
+.tour-close{position:absolute;top:12px;right:12px;background:transparent;border:0;color:#798579;padding:6px;border-radius:6px}
+.tour-close:hover{background:#eef1ef;color:#14252e}
+.tour-close svg{width:16px;height:16px;display:block}
+.tour-icon{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#14252e;color:#d9c39b;margin-bottom:14px}
+.tour-icon svg{width:20px;height:20px}
+.tour-count{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9b7844;margin-bottom:8px}
+.tour-card h3{font-size:21px;line-height:1.25;margin:0 28px 10px 0}
+.tour-card p{font-size:14px;line-height:1.65;color:#4a5b62}
+.tour-dots{display:flex;gap:6px;margin:18px 0 18px}
+.tour-dots i{height:5px;flex:1;border-radius:3px;background:#e3e7e5}
+.tour-dots i.past{background:#b9c9b4}
+.tour-dots i.on{background:#203f4b}
+.tour-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tour-btn{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;border-radius:6px;padding:10px 16px;border:1px solid transparent;text-decoration:none;cursor:pointer}
+.tour-btn svg{width:15px;height:15px}
+.tour-btn.primary{background:#14252e;color:#fff}
+.tour-btn.primary:hover{background:#2d4651}
+.tour-btn.ghost{background:transparent;color:#4c6350;padding-inline:8px}
+.tour-btn.ghost:hover{color:#14252e;text-decoration:underline}
+.tour-finish{display:block;margin:12px auto 0;background:none;border:0;font-size:12px;color:#798579;text-decoration:underline}
+.tour-btn:focus-visible,.tour-close:focus-visible,.tour-finish:focus-visible{outline:3px solid #b49a6c;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.tour-spot,.tour-card{transition:none}}
+
+/* Study editor: add / delete categories */
+.category-tools{display:grid;gap:12px;margin-top:-4px}
+.category-toggle{justify-self:start;display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:2px 0;color:#9b7844;font:600 13px/1.2 inherit;cursor:pointer}
+.category-toggle svg{width:14px;height:14px}
+.category-toggle:hover{text-decoration:underline}
+.category-manager{display:grid;gap:12px;padding:14px;border:1px solid #dce3df;border-radius:12px;background:#fff}
+.category-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.category-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border:1px solid #dce3df;border-radius:999px;background:#f6f7f5;color:#203f4b;font-size:13px}
+.category-chip small{color:#76836f;font-size:11px}
+.category-chip button{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#76836f;cursor:pointer}
+.category-chip button:hover:not(:disabled){background:#e8d5d0;color:#8a3b2b}
+.category-chip button:disabled{opacity:.35;cursor:not-allowed}
+.category-chip button svg{width:13px;height:13px}
+.category-add{display:flex;gap:8px;align-items:center}
+.category-add input{flex:1;min-width:0}
+.category-note{margin:0;color:#76836f;font-size:12px;line-height:1.45}
