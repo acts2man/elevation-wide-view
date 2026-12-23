@@ -5,7 +5,9 @@
 // this function wraps it in a branded email. The link points at the site with ?token_hash=…&type=…,
 // and the site's /auth/confirm and /reset-password pages verify it in the browser.
 // Secret required: RESEND_API_KEY. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// Optional: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY. Once both are set, sign-up needs a Cloudflare Turnstile check.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { checkSignup, verifyTurnstile } from "./signup-guard.ts";
 
 const FROM_ADDRESS = "Elevation Bible Study <noreply@mailappsender.com>";
 const REPLY_TO = "rocktorock8@gmail.com";
@@ -14,7 +16,7 @@ const SITE = "https://elevationbiblestudy.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -118,6 +120,11 @@ async function sendResend(apiKey: string, to: string, mail: { subject: string; h
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const turnstileSiteKey = Deno.env.get("TURNSTILE_SITE_KEY")?.trim();
+  const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY")?.trim();
+  const turnstileOn = Boolean(turnstileSiteKey && turnstileSecret);
+  // The sign-up page asks which (public) Turnstile key to use, if any.
+  if (req.method === "GET") return json({ turnstileSiteKey: turnstileOn ? turnstileSiteKey : "" });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
@@ -136,6 +143,18 @@ Deno.serve(async (req) => {
     try { origin = new URL(String(body.origin ?? "")); } catch { return json({ error: "Invalid request." }, 400); }
     if (origin.protocol !== "https:" && origin.protocol !== "http:") return json({ error: "Invalid request." }, 400);
     if (action === "signup" && (password.length < 8 || password.length > 72 || !name)) return json({ error: "Please enter your name and a password of at least 8 characters.", code: "weak_password" }, 400);
+
+    if (action === "signup") {
+      const verdict = checkSignup({ name, email, elapsedMs: body.elapsedMs });
+      if (verdict !== "ok") {
+        console.warn("Sign-up turned away:", verdict);
+        return json({ error: "We couldn’t create this account.", code: verdict }, 400);
+      }
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim();
+      if (turnstileOn && !(await verifyTurnstile(turnstileSecret!, body.turnstileToken, ip))) {
+        return json({ error: "Please complete the security check.", code: "captcha" }, 400);
+      }
+    }
 
     const apiKey = Deno.env.get("RESEND_API_KEY");
     const supaUrl = Deno.env.get("SUPABASE_URL");

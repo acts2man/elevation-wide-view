@@ -223,6 +223,7 @@
 .auth-link:disabled{color:#98a39a;text-decoration:none;cursor:not-allowed}
 .auth-row{display:flex;justify-content:flex-end;margin:-6px 0 18px}
 .auth-notice{background:#eef3ea;border:1px solid #d9e7cb;color:#2c4634;font-size:13px;line-height:1.55;border-radius:6px;padding:11px 14px;margin-top:12px}
+.turnstile-box{min-height:65px;margin:4px 0 14px}
 .auth-resend{margin:2px 0 6px}
 .auth-resend .auth-error{margin:10px 0 0}
 .auth-resend-block{margin-top:34px;padding-top:26px;border-top:1px solid #e3e7e5}

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowDown, Play, Check, BookOpen, LayoutDashboard, ShieldCheck, Search, Globe2 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,7 @@ import { useElevation } from './provider';
 import { PublicHeader, PublicFooter, Eyebrow, CourseCard, VideoModal, useBeginHref } from './shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { RECOVERY_FLAG, sendAuthEmail } from '@/lib/supabase/auth-urls';
+import { Turnstile, fetchTurnstileKey } from './turnstile';
 import { AuthArt, MIN_PASSWORD, ResendButton } from './auth-pages';
 export function HomePage(){const {tr,lang,setLang,courses:allCourses}=useElevation();const courses=allCourses.filter(c=>c.status!=='draft');const beginHref=useBeginHref();const [video,setVideo]=useState(false);const principles=[
  [tr('Context first','El contexto primero','Kontext zuerst'),tr('Read each passage inside the argument it belongs to.','Lee cada pasaje dentro del argumento al que pertenece.','Lies jeden Abschnitt in seinem Zusammenhang.')],
@@ -103,6 +104,11 @@ export function SignupPage(){
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
  const [topic,setTopic]=useState(''); // honeypot: hidden from people, bots fill it
+ const [siteKey,setSiteKey]=useState(''); // empty while Turnstile is off
+ const [turnstileToken,setTurnstileToken]=useState('');
+ const [turnstileRound,setTurnstileRound]=useState(0);
+ const openedAt=useRef(0);
+ useEffect(()=>{openedAt.current=performance.now();fetchTurnstileKey().then(setSiteKey).catch(console.error)},[]);
  const [error,setError]=useState('');
  const [submitting,setSubmitting]=useState(false);
  const [sent,setSent]=useState(false);
@@ -110,9 +116,18 @@ export function SignupPage(){
   e.preventDefault();setSubmitting(true);setError('');
   try{
    // The account is created and the (branded) confirmation email is sent by our own email function.
-   const result=await withTimeout(sendAuthEmail({action:'signup',email,password,name,language:lang,topic}),25000);
+   const result=await withTimeout(sendAuthEmail({action:'signup',email,password,name,language:lang,topic,elapsedMs:Math.round(performance.now()-openedAt.current),turnstileToken}),25000);
    if(!result.ok){
-    setError(result.code==='weak_password'
+    // A Turnstile token works once, so the next try needs a new one. The key is asked for again in case it was just switched on.
+    setTurnstileToken('');setTurnstileRound(n=>n+1);
+    if(result.code==='captcha'&&!siteKey)fetchTurnstileKey().then(setSiteKey).catch(console.error);
+    setError(result.code==='captcha'
+     ?tr('Please complete the security check, then try again.','Completa la verificación de seguridad e inténtalo de nuevo.','Bitte schließe die Sicherheitsprüfung ab und versuche es erneut.')
+     :result.code==='too_fast'
+     ?tr('That was very quick! Please check your details and press the button again.','¡Eso fue muy rápido! Revisa tus datos y pulsa el botón de nuevo.','Das ging sehr schnell! Bitte prüfe deine Angaben und klicke noch einmal auf die Schaltfläche.')
+     :result.code==='suspicious'
+     ?tr('We couldn’t create an account with that name and email. Try your full name or another email address, or write to us from the Contact page.','No pudimos crear una cuenta con ese nombre y correo. Prueba con tu nombre completo u otro correo, o escríbenos desde la página de contacto.','Mit diesem Namen und dieser E-Mail konnten wir kein Konto erstellen. Versuche es mit deinem vollen Namen oder einer anderen E-Mail-Adresse oder schreibe uns über die Kontaktseite.')
+     :result.code==='weak_password'
      ?tr('That password is too easy to guess. Try a longer one.','Esa contraseña es demasiado fácil de adivinar. Prueba una más larga.','Dieses Passwort ist zu leicht zu erraten. Versuche ein längeres.')
      :result.status===429
       ?tr('Too many requests. Please wait a few minutes and try again.','Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.','Zu viele Anfragen. Bitte warte einige Minuten und versuche es erneut.')
@@ -128,4 +143,4 @@ export function SignupPage(){
   }
  };
  if(sent)return <><PublicHeader/><main className="login-page"><div className="login-art"><Eyebrow gold>Elevation Bible Study</Eyebrow><div><h2>{tr('Almost there.','Casi listo.','Fast geschafft.')}</h2><p>{tr('Check your email to confirm your account, then sign in.','Revisa tu correo para confirmar tu cuenta y luego inicia sesión.','Bestätige dein Konto per E-Mail und melde dich dann an.')}</p></div></div><div className="login-form"><Eyebrow>{tr('Confirm your email','Confirma tu correo','Bestätige deine E-Mail')}</Eyebrow><h1>{tr('We sent you a link.','Te enviamos un enlace.','Wir haben dir einen Link gesendet.')}</h1><p>{tr('Click the link we sent to','Haz clic en el enlace que enviamos a','Klicke auf den Link, den wir gesendet haben an')} <strong>{email}</strong>{tr(' to confirm your account. It can take a minute to arrive — check your spam folder too.',' para confirmar tu cuenta. Puede tardar un minuto; revisa también tu carpeta de spam.',', um dein Konto zu bestätigen. Es kann eine Minute dauern – prüfe auch deinen Spam-Ordner.')}</p><ResendButton email={email}/><Link className="button dark" href="/login">{tr('Back to sign in','Volver a iniciar sesión','Zurück zur Anmeldung')}</Link></div></main></>
- return <><PublicHeader/><main className="login-page"><AuthArt/><form className="login-form" onSubmit={submit}><Eyebrow>{tr('Join Elevation','Únete a Elevation','Werde Teil von Elevation')}</Eyebrow><h1>{tr('Create your account.','Crea tu cuenta.','Erstelle dein Konto.')}</h1><p>{tr('Get your own member dashboard to track studies and notes.','Obtén tu propio panel de miembro para tus estudios y notas.','Erhalte dein eigenes Mitgliederdashboard für Studien und Notizen.')}</p><label className="auth-field">{tr('Name','Nombre','Name')}<Input required value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label className="auth-field">{tr('Email','Correo','E-Mail')}<Input type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/></label><label className="auth-field">{tr('Password','Contraseña','Passwort')}<Input type="password" required minLength={MIN_PASSWORD} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/><small>{tr(`At least ${MIN_PASSWORD} characters.`,`Al menos ${MIN_PASSWORD} caracteres.`,`Mindestens ${MIN_PASSWORD} Zeichen.`)}</small></label><input type="text" name="topic" tabIndex={-1} autoComplete="off" aria-hidden="true" value={topic} onChange={e=>setTopic(e.target.value)} style={{position:'absolute',left:'-9999px',width:1,height:1,opacity:0}}/>{error&&<p className="auth-error">{error}</p>}<button className="button dark" type="submit" disabled={submitting}>{submitting?tr('Creating account…','Creando cuenta…','Konto wird erstellt…'):tr('Create account','Crear cuenta','Konto erstellen')}<ArrowRight/></button><p className="small-note"><ShieldCheck/>{tr('Already have an account?','¿Ya tienes una cuenta?','Bereits ein Konto?')} <Link href="/login">{tr('Sign in','Iniciar sesión','Anmelden')}</Link></p></form></main></>}
+ return <><PublicHeader/><main className="login-page"><AuthArt/><form className="login-form" onSubmit={submit}><Eyebrow>{tr('Join Elevation','Únete a Elevation','Werde Teil von Elevation')}</Eyebrow><h1>{tr('Create your account.','Crea tu cuenta.','Erstelle dein Konto.')}</h1><p>{tr('Get your own member dashboard to track studies and notes.','Obtén tu propio panel de miembro para tus estudios y notas.','Erhalte dein eigenes Mitgliederdashboard für Studien und Notizen.')}</p><label className="auth-field">{tr('Name','Nombre','Name')}<Input required value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label className="auth-field">{tr('Email','Correo','E-Mail')}<Input type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/></label><label className="auth-field">{tr('Password','Contraseña','Passwort')}<Input type="password" required minLength={MIN_PASSWORD} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/><small>{tr(`At least ${MIN_PASSWORD} characters.`,`Al menos ${MIN_PASSWORD} caracteres.`,`Mindestens ${MIN_PASSWORD} Zeichen.`)}</small></label><input type="text" name="topic" tabIndex={-1} autoComplete="off" aria-hidden="true" value={topic} onChange={e=>setTopic(e.target.value)} style={{position:'absolute',left:'-9999px',width:1,height:1,opacity:0}}/>{siteKey&&<Turnstile key={turnstileRound} siteKey={siteKey} lang={lang} onToken={setTurnstileToken} onFail={()=>setError(tr('The security check couldn’t load. Turn off any ad blocker for this page and refresh, or write to us from the Contact page.','No se pudo cargar la verificación de seguridad. Desactiva el bloqueador de anuncios en esta página y actualízala, o escríbenos desde la página de contacto.','Die Sicherheitsprüfung konnte nicht geladen werden. Schalte Werbeblocker für diese Seite aus und lade sie neu oder schreibe uns über die Kontaktseite.'))}/>}{error&&<p className="auth-error" role="alert">{error}</p>}<button className="button dark" type="submit" disabled={submitting||Boolean(siteKey&&!turnstileToken)}>{submitting?tr('Creating account…','Creando cuenta…','Konto wird erstellt…'):tr('Create account','Crear cuenta','Konto erstellen')}<ArrowRight/></button><p className="small-note"><ShieldCheck/>{tr('Already have an account?','¿Ya tienes una cuenta?','Bereits ein Konto?')} <Link href="/login">{tr('Sign in','Iniciar sesión','Anmelden')}</Link></p></form></main></>}
