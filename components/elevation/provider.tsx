@@ -16,7 +16,7 @@ type Role = 'admin' | 'member' | null;
 type SessionMediaPatch = { title?: string; videoUrl?: string; videoFile?: File; description?: string; image?: string; audioUrl?: string; audioName?: string };
 type StudyInput = { id?:string; title:string; description:string; category:string; status:Course['status'] };
 type State = {
- lang:Language; setLang:(v:Language)=>void; tr:(en:string,es:string,de:string)=>string; tx:(t:Localized)=>string;
+ lang:Language; setLang:(v:Language)=>void; tr:(en:string,es:string,de:string)=>string; tx:(t:Localized)=>string; setNotFound:(v:boolean)=>void;
  courses:Course[]; setCourses:React.Dispatch<React.SetStateAction<Course[]>>;
  saveSession:(courseId:string,index:number,patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
  addSession:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
@@ -35,6 +35,7 @@ const PAGE_TITLES:Record<string,Localized>={
  '/auth/confirm':['Confirm your email','Confirma tu correo','Bestätige deine E-Mail'],
  '/reset-password':['Set a new password','Crea una nueva contraseña','Neues Passwort festlegen'],
 };
+const NOT_FOUND_TITLE:Localized=['Page not found','Página no encontrada','Seite nicht gefunden'];
 const EMPTY_PROFILE:Profile={fullName:'',avatarUrl:'',language:null};
 
 type CourseRow = { id:string; title_en:string; title_es?:string|null; title_de?:string|null; subtitle_en?:string|null; subtitle_es?:string|null; subtitle_de?:string|null; description_en?:string|null; description_es?:string|null; description_de?:string|null; theme:string; category:string; status:string; lesson_count:number };
@@ -192,9 +193,10 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   return ()=>sub.subscription.unsubscribe();
  },[]);
 
+ const [notFound,setNotFound]=useState(false);
  useEffect(()=>{
   document.documentElement.lang=lang;
-  const page=PAGE_TITLES[path];
+  const page=notFound?NOT_FOUND_TITLE:PAGE_TITLES[path];
   const title=page?`${pick(page,lang)} | Elevation Bible Study`:pick(DEFAULT_PAGE_TITLE,lang);
   // Next.js writes the page's English title into <head> at its own pace (after this effect on a first load), so put ours back whenever it does.
   const apply=()=>{if(document.title!==title)document.title=title};
@@ -202,7 +204,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   const observer=new MutationObserver(apply);
   observer.observe(document.head,{childList:true,subtree:true,characterData:true});
   return ()=>observer.disconnect();
- },[lang,path]);
+ },[lang,path,notFound]);
  const setLang=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v};
  const tr=(en:string,es:string,de:string)=>pick([en,es,de],lang);
 
@@ -395,6 +397,6 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
 
  const labels={close:tr('Close','Cerrar','Schließen'),sidebar:tr('Menu','Menú','Menü'),sidebarDescription:tr('Displays the menu.','Muestra el menú.','Zeigt das Menü an.'),toggleSidebar:tr('Show or hide the menu','Mostrar u ocultar el menú','Menü ein- oder ausblenden')};
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),setNotFound,courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}
