@@ -281,3 +281,7 @@
 .category-add{display:flex;gap:8px;align-items:center}
 .category-add input{flex:1;min-width:0}
 .category-note{margin:0;color:#76836f;font-size:12px;line-height:1.45}
+.admin-course-actions{display:flex;gap:4px;flex-shrink:0}
+.admin-course-actions button:last-child:hover,.table-delete:hover{color:#a5402f}
+.session-table-panel td:last-child>.table-action{display:inline-flex;vertical-align:middle}
+.table-delete{margin-left:12px;padding:5px}

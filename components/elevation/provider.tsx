@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { RECOVERY_FLAG } from '@/lib/supabase/auth-urls';
+import { storedMediaPath } from '@/lib/supabase/media';
 import { uploadWithProgress } from '@/lib/supabase/upload';
 import { toast } from 'sonner';
 import { initialCourses, DEFAULT_CATEGORIES, pick, type Category, type Course, type Language, type Localized, type Profile } from './data';
@@ -17,8 +18,8 @@ type StudyInput = { id?:string; title:string; description:string; category:strin
 type State = {
  lang:Language; setLang:(v:Language)=>void; tr:(en:string,es:string,de:string)=>string; tx:(t:Localized)=>string;
  courses:Course[]; setCourses:React.Dispatch<React.SetStateAction<Course[]>>;
- saveSession:(courseId:string,index:number,patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
- addSession:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
+ saveSession:(courseId:string,index:number|'new',patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
+ deleteSession:(courseId:string,index:number)=>Promise<void>; deleteStudy:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
  categories:Category[]; addCategory:(name:string)=>Promise<string>; deleteCategory:(id:string)=>Promise<void>;
  coursesLoaded:boolean; saveCourseTitle:(courseId:string,language:Language,title:string)=>Promise<void>;
  user:User|null; role:Role; profile:Profile; signOut:()=>Promise<void>;
@@ -34,11 +35,12 @@ type CourseRow = { id:string; title_en:string; title_es?:string|null; title_de?:
 /** Course structure (title/description/lesson count) lives in Supabase so admins can add sessions and studies without a code deploy. */
 function applyCourseRows(courses:Course[],rows:CourseRow[]):Course[]{
  const byId=new Map(rows.map(r=>[r.id,r]));
- const merged=courses.map(c=>{
+ // A study that is no longer in the database was deleted.
+ const merged=courses.flatMap(c=>{
   const r=byId.get(c.id);
-  if(!r)return c;
+  if(!r)return [];
   byId.delete(c.id);
-  return buildCourseFromRow(r,c);
+  return [buildCourseFromRow(r,c)];
  });
  for(const r of byId.values())merged.push(buildCourseFromRow(r));
  return merged;
@@ -261,14 +263,27 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   setCourses(old=>old.map(c=>{if(c.id!==courseId)return c;const t=[...c.title] as Localized;t[idx]=title;return {...c,title:t}}));
  };
 
- const addSession=async(courseId:string)=>{
+ /** Deletes stored files that no lesson uses any more. The lesson is already gone, so a failure here only leaves a stray file. */
+ const removeFiles=async(urls:string[]|null)=>{
+  const paths=(urls??[]).map(storedMediaPath).filter((p):p is string=>!!p);
+  if(!paths.length)return;
+  const {error}=await supabase.storage.from('session-media').remove(paths);
+  if(error)console.error(error);
+ };
+ const deleteSession=async(courseId:string,index:number)=>{
   const course=courses.find(c=>c.id===courseId);
   if(!course)return;
-  const nextCount=course.lessons.length+1;
-  setCourses(old=>old.map(c=>c.id!==courseId?c:{...c,count:nextCount,lessons:[...c.lessons,[...PLACEHOLDER_TITLE] as Localized]}));
-  const {error}=await supabase.from('courses').update({lesson_count:nextCount,updated_at:new Date().toISOString()}).eq('id',courseId);
-  await loadAll();
-  if(error){toast.error(tr('Could not add the session. Please try again.','No se pudo añadir la sesión. Inténtalo de nuevo.','Die Einheit konnte nicht hinzugefügt werden. Bitte versuche es erneut.'))}
+  const {data,error}=await supabase.rpc('delete_session',{p_course_id:courseId,p_lesson_index:index,p_expected_count:course.lessons.length});
+  if(error){await loadAll();throw error}
+  const without=<T,>(list?:T[])=>list?.filter((_,i)=>i!==index);
+  setCourses(old=>old.map(c=>c.id!==courseId?c:{...c,count:c.count-1,lessons:without(c.lessons)!,videos:without(c.videos),images:without(c.images),audio:without(c.audio),audioNames:without(c.audioNames),descriptions:without(c.descriptions)}));
+  await Promise.all([removeFiles(data),loadAll(),user?loadOwnData(user.id):undefined]);
+ };
+ const deleteStudy=async(courseId:string)=>{
+  const {data,error}=await supabase.rpc('delete_study',{p_course_id:courseId});
+  if(error){await loadAll();throw error}
+  setCourses(old=>old.filter(c=>c.id!==courseId));
+  await Promise.all([removeFiles(data),loadAll(),user?loadOwnData(user.id):undefined]);
  };
 
  const addCategory=async(name:string)=>{
@@ -294,37 +309,28 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
 
  const saveStudy=async(input:StudyInput)=>{
-  const id=input.id??`study-${Date.now()}`;
-  const existing=courses.find(c=>c.id===id);
-  const langIndex=lang==='en'?0:lang==='es'?1:2;
-  const row:Record<string,unknown>={
-   id,
-   [`title_${lang}`]:input.title,
-   [`subtitle_${lang}`]:existing?pick(existing.subtitle,lang):input.description,
-   [`description_${lang}`]:input.description,
-   theme:existing?.theme??'foundation',
-   category:input.category,
-   status:input.status,
-   lesson_count:existing?.lessons.length??0,
-   updated_at:new Date().toISOString(),
-  };
-  if(!existing)row.title_en=row.title_en??input.title;
-  setCourses(old=>{
-   if(existing)return old.map(c=>{
-    if(c.id!==id)return c;
-    const title=[...c.title] as Localized;title[langIndex]=input.title;
-    const description=[...c.description] as Localized;description[langIndex]=input.description;
-    return {...c,title,description,category:input.category,status:input.status};
-   });
-   return [...old,{id,title:[input.title,input.title,input.title],subtitle:[input.description,input.description,input.description],description:[input.description,input.description,input.description],count:0,theme:'foundation',category:input.category,status:input.status,lessons:[]}];
-  });
-  const {error}=await supabase.from('courses').upsert(row,{onConflict:'id'});
-  if(error){await loadAll();throw error}
+  const existing=input.id?courses.find(c=>c.id===input.id):undefined;
+  const now=new Date().toISOString();
+  if(existing){
+   // Only what was changed: an unchanged field may be showing the English text because it isn't translated yet.
+   const row:Record<string,unknown>={category:input.category,status:input.status,updated_at:now};
+   if(input.title!==pick(existing.title,lang))row[`title_${lang}`]=input.title;
+   if(input.description!==pick(existing.description,lang))row[`description_${lang}`]=input.description;
+   const {data,error}=await supabase.from('courses').update(row).eq('id',existing.id).select('id');
+   await loadAll();
+   if(error)throw error;
+   if(!data.length)throw new Error('This study no longer exists');
+   return;
+  }
+  const text=(field:string,value:string)=>({[`${field}_en`]:value,[`${field}_${lang}`]:value});
+  const {error}=await supabase.from('courses').insert({id:`study-${Date.now()}`,...text('title',input.title),...text('subtitle',input.description),...text('description',input.description),theme:'foundation',category:input.category,status:input.status,lesson_count:0,updated_at:now});
   await loadAll();
+  if(error)throw error;
  };
 
- const saveSession=async(courseId:string,index:number,patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>{
-  setCourses(old=>old.map(c=>{
+ const saveSession=async(courseId:string,target:number|'new',patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>{
+  const index=target==='new'?courses.find(c=>c.id===courseId)?.lessons.length??0:target;
+  if(target!=='new')setCourses(old=>old.map(c=>{
    if(c.id!==courseId)return c;
    const lessons=c.lessons.map((l,i)=>{
     if(i!==index||patch.title===undefined)return l;
@@ -341,7 +347,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   setSavingSession(true);
   try{
    const row:Record<string,unknown>={course_id:courseId,lesson_index:index,updated_at:new Date().toISOString()};
-   if(patch.title!==undefined)row[`title_${lang}`]=patch.title;
+   if(patch.title!==undefined){row[`title_${lang}`]=patch.title;if(target==='new')row.title_en=patch.title}
    if(patch.videoFile){
     const ext=patch.videoFile.name.split('.').pop()||'mp4';
     const path=`${courseId}/${index}-video-${Date.now()}.${ext}`;
@@ -365,12 +371,25 @@ export function ElevationProvider({children}:{children:ReactNode}) {
      row.audio_url=supabase.storage.from('session-media').getPublicUrl(path).data.publicUrl;row.audio_name=patch.audioName??null;
     }else if(patch.audioUrl===''){row.audio_url=null;row.audio_name=null}
    }
+   let count=0;
+   if(target==='new'){
+    // The study may have grown or shrunk during a long upload, so ask for its current end.
+    const {data,error}=await supabase.from('courses').select('lesson_count').eq('id',courseId).single();
+    if(error)throw error;
+    count=data.lesson_count;row.lesson_index=count;
+   }
    const {error}=await supabase.from('session_media').upsert(row,{onConflict:'course_id,lesson_index'});
    if(error)throw error;
+   if(target==='new'){
+    // The session only becomes part of the study here, once everything in it is saved.
+    const {data,error:countError}=await supabase.from('courses').update({lesson_count:count+1,updated_at:new Date().toISOString()}).eq('id',courseId).eq('lesson_count',count).select('id');
+    if(countError)throw countError;
+    if(!data.length)throw new Error('Another session was added at the same time');
+   }
    await loadAll();
   }finally{setSavingSession(false)}
  };
 
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}>{children}<Toaster position="bottom-right" richColors /></Context.Provider>
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,deleteSession,deleteStudy,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}>{children}<Toaster position="bottom-right" richColors /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}

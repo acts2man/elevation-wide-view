@@ -9,6 +9,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const FROM_ADDRESS = "Elevation Bible Study <noreply@mailappsender.com>";
 const REPLY_TO = "rocktorock8@gmail.com";
+const SITE = "https://elevationbiblestudy.com";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -25,9 +26,9 @@ const FONT = "'DM Sans',Helvetica,Arial,sans-serif";
 const HEAD_FONT = "'Manrope',Helvetica,Arial,sans-serif";
 
 type Lang = "en" | "es" | "de";
-type Kind = "recovery" | "signup";
+type Kind = "recovery" | "signup" | "exists";
 
-const COPY: Record<Kind, Record<Lang, { subject: string; badge: string; heading: (n: string) => string; body: string; button: string; note: string; fallback: string; preheader: string }>> = {
+const COPY: Record<Kind, Record<Lang, { subject: string; badge: string; heading: (n: string) => string; body: string; button: string; note: string; fallback: string; preheader: string; second?: { text: string; button: string } }>> = {
   recovery: {
     en: { subject: "Reset your password — Elevation Bible Study", badge: "Reset password", heading: () => "Choose a new password.", preheader: "Choose a new password for your Elevation account.",
       body: "We received a request to reset the password for your Elevation Bible Study account. Click below to choose a new one.", button: "Reset my password",
@@ -50,6 +51,21 @@ const COPY: Record<Kind, Record<Lang, { subject: string; badge: string; heading:
       body: "Danke, dass du dich Elevation Bible Study anschließt. Bestätige deine E-Mail-Adresse, um dein Konto fertigzustellen und deinen Mitgliederbereich zu öffnen.", button: "Meine E-Mail bestätigen",
       note: "Dieser Link funktioniert nur einmal und läuft nach kurzer Zeit ab. Wenn du kein Elevation-Konto erstellt hast, kannst du diese E-Mail ignorieren.", fallback: "Wenn die Schaltfläche nicht funktioniert, füge diesen Link in deinen Browser ein:" },
   },
+  // Someone signed up with an address that already has a confirmed account.
+  exists: {
+    en: { subject: "You already have an account — Elevation Bible Study", badge: "Welcome back", heading: () => "You already have an account.", preheader: "Sign in, or choose a new password if you’ve forgotten it.",
+      body: "Someone, probably you, just tried to create an Elevation Bible Study account with this email address. You already have one, so there’s nothing to set up: just sign in with your existing password.", button: "Sign in",
+      second: { text: "Forgotten your password?", button: "Choose a new one" },
+      note: "Your account and password haven’t changed. If this wasn’t you, you can safely ignore this email.", fallback: "If the button doesn’t work, paste this link into your browser:" },
+    es: { subject: "Ya tienes una cuenta — Elevation Bible Study", badge: "Hola de nuevo", heading: () => "Ya tienes una cuenta.", preheader: "Inicia sesión o elige una nueva contraseña si la olvidaste.",
+      body: "Alguien, probablemente tú, acaba de intentar crear una cuenta de Elevation Bible Study con este correo. Ya tienes una, así que no hay nada que configurar: inicia sesión con tu contraseña actual.", button: "Iniciar sesión",
+      second: { text: "¿Olvidaste tu contraseña?", button: "Elige una nueva" },
+      note: "Tu cuenta y tu contraseña no han cambiado. Si no fuiste tú, puedes ignorar este correo.", fallback: "Si el botón no funciona, pega este enlace en tu navegador:" },
+    de: { subject: "Du hast bereits ein Konto — Elevation Bible Study", badge: "Willkommen zurück", heading: () => "Du hast bereits ein Konto.", preheader: "Melde dich an oder wähle ein neues Passwort, falls du es vergessen hast.",
+      body: "Jemand, wahrscheinlich du, hat gerade versucht, mit dieser E-Mail-Adresse ein Elevation-Bible-Study-Konto zu erstellen. Du hast bereits eines und musst nichts einrichten: Melde dich einfach mit deinem bisherigen Passwort an.", button: "Anmelden",
+      second: { text: "Passwort vergessen?", button: "Neues Passwort wählen" },
+      note: "Dein Konto und dein Passwort sind unverändert. Wenn du das nicht warst, kannst du diese E-Mail ignorieren.", fallback: "Wenn die Schaltfläche nicht funktioniert, füge diesen Link in deinen Browser ein:" },
+  },
 };
 const FOOTER: Record<Lang, [string, string]> = {
   en: ["These emails aren’t monitored. To reach us, just hit reply or email", "These emails aren't monitored. To reach us, just hit reply or email"],
@@ -57,10 +73,13 @@ const FOOTER: Record<Lang, [string, string]> = {
   de: ["Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an", "Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an"],
 };
 
-function buildEmail(kind: Kind, lang: Lang, name: string, link: string) {
+function buildEmail(kind: Kind, lang: Lang, name: string, link: string, secondLink = "") {
   const t = COPY[kind][lang];
   const first = name.trim().split(/\s+/)[0] || "";
   const heading = t.heading(first || (lang === "en" ? "friend" : lang === "es" ? "amigo" : "Freund"));
+  const second = t.second && secondLink
+    ? `<p style="margin:0 0 28px;font-size:15px;line-height:1.7;color:${C.body};">${esc(t.second.text)} <a href="${esc(secondLink)}" style="color:${C.primary};font-weight:600;">${esc(t.second.button)}</a></p>`
+    : "";
   const html = `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(heading)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
@@ -76,14 +95,14 @@ function buildEmail(kind: Kind, lang: Lang, name: string, link: string) {
 <h1 style="margin:18px 0 18px;font-family:${HEAD_FONT};font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:${C.ink};">${esc(heading)}</h1>
 <p style="margin:0 0 28px;font-size:15px;line-height:1.7;color:${C.body};">${esc(t.body)}</p>
 <div style="margin:0 0 28px;"><a href="${esc(link)}" style="display:inline-block;background:${C.primary};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:14px 26px;border-radius:6px;">${esc(t.button)}</a></div>
-<div style="background:${C.soft};border-left:4px solid ${C.accent};padding:14px 18px;border-radius:0 6px 6px 0;font-size:13px;line-height:1.65;color:${C.body};margin:0 0 20px;">${esc(t.note)}</div>
+${second}<div style="background:${C.soft};border-left:4px solid ${C.accent};padding:14px 18px;border-radius:0 6px 6px 0;font-size:13px;line-height:1.65;color:${C.body};margin:0 0 20px;">${esc(t.note)}</div>
 <p style="margin:0 0 36px;font-size:12px;line-height:1.6;color:${C.muted};">${esc(t.fallback)}<br><a href="${esc(link)}" style="color:#2c4634;word-break:break-all;">${esc(link)}</a></p>
 </td></tr>
 <tr><td style="background:${C.primary};padding:26px 36px;font-family:${FONT};font-size:12px;line-height:1.7;color:#c9d3d8;">
 ${esc(FOOTER[lang][0])} <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.<br><span style="color:#98acb0;">Elevation Bible Study</span>
 </td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${heading}\n\n${t.body}\n\n${link}\n\n${t.note}\n\n---\n${FOOTER[lang][1]} ${REPLY_TO}.`;
+  const text = `${heading}\n\n${t.body}\n\n${link}\n\n${t.second && secondLink ? `${t.second.text} ${t.second.button}: ${secondLink}\n\n` : ""}${t.note}\n\n---\n${FOOTER[lang][1]} ${REPLY_TO}.`;
   return { subject: t.subject, html, text };
 }
 
@@ -139,6 +158,17 @@ Deno.serve(async (req) => {
       if (!body.language && (rows[0].language === "es" || rows[0].language === "de")) profileLang = rows[0].language;
     }
 
+    // Asked again while a recent link is still unused: send that same link, so the earlier email keeps working too.
+    if (action !== "signup" && origin.origin === SITE) {
+      const r = await fetch(`${supaUrl}/rest/v1/rpc/recent_recovery_token`, { method: "POST", headers: dbHeaders, body: JSON.stringify({ p_email: email }) });
+      const token = r.ok ? await r.json() : null;
+      if (typeof token === "string" && token) {
+        const reused = action === "recovery" ? `/reset-password?token_hash=${encodeURIComponent(token)}&type=recovery` : `/auth/confirm?token_hash=${encodeURIComponent(token)}&type=magiclink`;
+        await sendResend(apiKey, email, buildEmail(action === "recovery" ? "recovery" : "signup", profileLang, profileName, `${SITE}${reused}`));
+        return json({ ok: true });
+      }
+    }
+
     const kind: Kind = action === "recovery" ? "recovery" : "signup";
     const path = kind === "recovery" ? "/reset-password" : "/auth/confirm";
     const genBody: Record<string, unknown> = {
@@ -148,12 +178,27 @@ Deno.serve(async (req) => {
     };
     if (action === "signup") { genBody.password = password; genBody.data = { full_name: name, language: lang }; }
 
-    const gen = await fetch(`${supaUrl}/auth/v1/admin/generate_link`, { method: "POST", headers: dbHeaders, body: JSON.stringify(genBody) });
-    const genJson = await gen.json().catch(() => ({}));
+    const generate = async () => {
+      const res = await fetch(`${supaUrl}/auth/v1/admin/generate_link`, { method: "POST", headers: dbHeaders, body: JSON.stringify(genBody) });
+      return { gen: res, genJson: await res.json().catch(() => ({})) };
+    };
+    const startedAt = Date.now();
+    let { gen, genJson } = await generate();
+    // Signing up again before confirming: Supabase keeps the first password, so save the one just typed. Changing a
+    // password cancels the account's links, so a new one is generated afterwards.
+    if (gen.ok && action === "signup" && Date.parse(genJson.created_at) < startedAt - 5000) {
+      const put = await fetch(`${supaUrl}/auth/v1/admin/users/${genJson.id}`, { method: "PUT", headers: dbHeaders, body: JSON.stringify({ password }) });
+      if (put.ok) ({ gen, genJson } = await generate());
+      else { gen = put; genJson = await put.json().catch(() => ({})); }
+    }
     if (!gen.ok) {
       const code = genJson?.error_code ?? genJson?.code;
-      // Existing address on sign-up: behave as if it worked (no account discovery); they can use Forgot password.
-      if (action === "signup" && (code === "email_exists" || code === "user_already_exists")) return json({ ok: true });
+      // Existing address on sign-up: the form behaves as if it worked (no account discovery), and the email tells
+      // the account's owner that they already have one.
+      if (action === "signup" && (code === "email_exists" || code === "user_already_exists")) {
+        await sendResend(apiKey, email, buildEmail("exists", lang, "", `${SITE}/login`, `${SITE}/login?forgot=1`));
+        return json({ ok: true });
+      }
       if (code === "weak_password") return json({ error: "That password is too easy to guess. Try a longer one.", code: "weak_password" }, 400);
       console.error("generate_link failed", gen.status, JSON.stringify(genJson));
       throw new Error("Could not generate link");

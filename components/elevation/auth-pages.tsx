@@ -77,6 +77,9 @@ type ResetPhase = 'checking' | 'ready' | 'invalid' | 'done';
  * Supabase signs the person into a short-lived *recovery session* when they open that link. This route
  * lives outside /member and /admin on purpose, so that session never lands anyone in the member area:
  * they set a new password here, are signed out, and sign in again with it.
+ *
+ * The link's one-time token is only spent when the new password is submitted. Opening the email, leaving, and coming
+ * back later (or a mail scanner opening the link first) therefore doesn't use it up.
  */
 export function ResetPasswordPage() {
   const { tr } = useElevation();
@@ -87,6 +90,8 @@ export function ResetPasswordPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const linkToken = useRef('');
 
   useEffect(() => {
     const supabase = supabaseBrowser();
@@ -96,17 +101,12 @@ export function ResetPasswordPage() {
     // Read now: Supabase may rewrite the URL while it initialises.
     const urlError = readUrlAuthError();
 
-    // Link from our reset email: ?token_hash=…&type=recovery. Verify it (that signs the person into a short-lived
-    // recovery session) and show the form — or the expired-link screen if it was already used or timed out.
+    // Link from our reset email: ?token_hash=…&type=recovery. It is verified on submit, not here.
     const emailToken = readEmailToken();
     if (emailToken?.type === 'recovery' && !urlError) {
-      sessionStorage.setItem(RECOVERY_FLAG, '1');
-      window.history.replaceState(null, '', window.location.pathname);
-      verifyEmailToken(emailToken.tokenHash, 'recovery').then(({ ok }) => {
-        if (!ok) sessionStorage.removeItem(RECOVERY_FLAG);
-        setPhase(p => (p === 'checking' || p === 'invalid' ? (ok ? 'ready' : 'invalid') : p));
-      });
-      return;
+      linkToken.current = emailToken.tokenHash;
+      const show = setTimeout(() => setPhase('ready'), 0);
+      return () => clearTimeout(show);
     }
 
     // Remember that this visit came from a recovery link (hash tokens or PKCE ?code=) so that a
@@ -141,7 +141,9 @@ export function ResetPasswordPage() {
   // Backing out: end the temporary recovery session so nobody is left half signed in, then go to login.
   const cancel = async () => {
     setSubmitting(true);
-    try { await supabaseBrowser().auth.signOut(); } catch (err) { console.error(err); }
+    if (sessionStorage.getItem(RECOVERY_FLAG) === '1') {
+      try { await supabaseBrowser().auth.signOut(); } catch (err) { console.error(err); }
+    }
     sessionStorage.removeItem(RECOVERY_FLAG);
     window.history.replaceState(null, '', window.location.pathname);
     router.push('/login');
@@ -162,6 +164,20 @@ export function ResetPasswordPage() {
     setSubmitting(true);
     try {
       const supabase = supabaseBrowser();
+      if (linkToken.current) {
+        // Signs the person into a short-lived recovery session, which is what allows the change below.
+        sessionStorage.setItem(RECOVERY_FLAG, '1');
+        const { ok, expired } = await verifyEmailToken(linkToken.current, 'recovery');
+        if (!ok) {
+          sessionStorage.removeItem(RECOVERY_FLAG);
+          if (!expired) throw new Error('Could not verify the reset link');
+          setPhase('invalid');
+          return;
+        }
+        // The token is spent. From here the recovery session is what counts, also after a refresh.
+        linkToken.current = '';
+        window.history.replaceState(null, '', window.location.pathname);
+      }
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {
         console.error(updateError);
@@ -204,7 +220,7 @@ export function ResetPasswordPage() {
           <div className="login-form">
             <Eyebrow>{tr('Reset password', 'Restablecer contraseña', 'Passwort zurücksetzen')}</Eyebrow>
             <h1>{tr('This link has expired.', 'Este enlace ha caducado.', 'Dieser Link ist abgelaufen.')}</h1>
-            <p>{tr('Reset links work once and only for a short time. Request a new one and open it in the same browser you used to ask for it.', 'Los enlaces de restablecimiento funcionan una sola vez y por poco tiempo. Solicita uno nuevo y ábrelo en el mismo navegador desde el que lo pediste.', 'Zurücksetzen-Links funktionieren nur einmal und nur kurze Zeit. Fordere einen neuen an und öffne ihn im selben Browser, in dem du ihn angefordert hast.')}</p>
+            <p>{tr('Each reset link works once and only for a short time, and your password hasn’t changed. If you have several reset emails, open the newest one. Otherwise, request a new link.', 'Cada enlace funciona una sola vez y por poco tiempo, y tu contraseña no ha cambiado. Si tienes varios correos de restablecimiento, abre el más reciente. Si no, solicita un nuevo enlace.', 'Jeder Link funktioniert nur einmal und nur kurze Zeit, und dein Passwort ist unverändert. Wenn du mehrere E-Mails zum Zurücksetzen hast, öffne die neueste. Andernfalls fordere einen neuen Link an.')}</p>
             {linkError && <p className="auth-error">{linkError}</p>}
             <Link className="button dark" href="/login?forgot=1">{tr('Request a new link', 'Solicitar un nuevo enlace', 'Neuen Link anfordern')}<ArrowRight /></Link>
             <p className="small-note"><ShieldCheck />{tr('Remembered it?', '¿Lo recordaste?', 'Wieder eingefallen?')} <Link href="/login">{tr('Sign in', 'Iniciar sesión', 'Anmelden')}</Link></p>
@@ -215,8 +231,9 @@ export function ResetPasswordPage() {
             <Eyebrow>{tr('Reset password', 'Restablecer contraseña', 'Passwort zurücksetzen')}</Eyebrow>
             <h1>{tr('Set a new password.', 'Crea una nueva contraseña.', 'Neues Passwort festlegen.')}</h1>
             <p>{tr('Choose a password you’ll remember, then sign in with it.', 'Elige una contraseña que recuerdes y luego inicia sesión con ella.', 'Wähle ein Passwort, das du dir merken kannst, und melde dich damit an.')}</p>
-            <label className="auth-field">{tr('New password', 'Nueva contraseña', 'Neues Passwort')}<Input type="password" required minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" autoFocus /></label>
-            <label className="auth-field">{tr('Confirm new password', 'Confirma la nueva contraseña', 'Neues Passwort bestätigen')}<Input type="password" required minLength={MIN_PASSWORD} value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" /></label>
+            <label className="auth-field">{tr('New password', 'Nueva contraseña', 'Neues Passwort')}<Input type={showPassword ? 'text' : 'password'} required minLength={MIN_PASSWORD} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" autoFocus /></label>
+            <label className="auth-field">{tr('Confirm new password', 'Confirma la nueva contraseña', 'Neues Passwort bestätigen')}<Input type={showPassword ? 'text' : 'password'} required minLength={MIN_PASSWORD} value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" /></label>
+            <div className="auth-row"><button type="button" className="auth-link" aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>{showPassword ? tr('Hide password', 'Ocultar contraseña', 'Passwort verbergen') : tr('Show password', 'Mostrar contraseña', 'Passwort anzeigen')}</button></div>
             {error && <p className="auth-error" role="alert">{error}</p>}
             <button className="button dark" type="submit" disabled={submitting || !password || !confirm}>
               {submitting ? tr('Updating…', 'Actualizando…', 'Aktualisieren…') : tr('Update password', 'Actualizar contraseña', 'Passwort aktualisieren')}<Check />

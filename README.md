@@ -14,7 +14,7 @@ A multilingual site with a public ministry website, member learning room, and ad
 - `/member/notes`: Session notes and personal reflections.
 - `/member/settings`: Name, profile photo, preferred language and password.
 - `/admin`: Live totals, session activity and member languages.
-- `/admin/studies`, `/admin/sessions`: Create studies, add sessions, and upload or link videos, graphics, descriptions and audio.
+- `/admin/studies`, `/admin/sessions`: Create studies, add sessions, and upload or link videos, graphics, descriptions and audio. A session is only created when it is saved. Deleting a session or study also deletes its files and members' notes and progress on it (the `delete_session` and `delete_study` database functions).
 - `/admin/members`: Every account that has signed up (name, email, join date, language, role, progress, last activity), search and filters, CSV export, and a switch to make someone an administrator.
 - `/admin/languages`: English, Spanish, and German study-title review (saved to the database).
 - `/admin/settings`: The administrator's own profile plus a summary of how member access works.
