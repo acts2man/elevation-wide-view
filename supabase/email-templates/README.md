@@ -67,3 +67,10 @@ per-user language for them.
 
 **Authentication → Sign In / Providers → Email**: keep **Confirm email** on so new members must confirm
 before they can sign in.
+
+## Keeping bots out of sign-up
+
+`send-auth-email` turns away sign-ups that fill the hidden field, arrive within three seconds of the page opening,
+or use a random-looking name or a Gmail address full of dots (`signup-guard.ts`). Cloudflare Turnstile can be added on
+top: set the `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` secrets on the Supabase project. The sign-up page and the
+function both switch on once the two are set, with nothing to deploy, and off again if either is removed.
