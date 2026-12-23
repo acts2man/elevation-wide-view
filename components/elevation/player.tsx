@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Pause, Maximize2 } from 'lucide-react';
 import { useElevation } from './provider';
+import { storedMediaPath, useMediaUrl } from '@/lib/supabase/media';
 
 export type VideoSource = { kind: 'file'; src: string } | { kind: 'youtube'; id: string } | { kind: 'vimeo'; id: string; hash?: string } | { kind: 'gumlet'; id: string };
 
@@ -53,6 +54,17 @@ function FileVideo({ src, title, onEnded }: { src: string; title: string; onEnde
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(NaN);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const media = useMediaUrl(src, attempt);
+  const resumeAt = useRef(0);
+  const lastRenewal = useRef(0);
+  // A lesson left paused for hours can outlive its temporary link: get a new one and carry on from the same place.
+  const handleError = () => {
+    if (!storedMediaPath(src) || Date.now() - lastRenewal.current < 60000) { setFailed(true); return; }
+    lastRenewal.current = Date.now();
+    resumeAt.current = video.current?.currentTime ?? 0;
+    setAttempt(n => n + 1);
+  };
   const toggle = () => { const v = video.current; if (!v) return; if (v.paused) void v.play().catch(() => setPaused(true)); else v.pause(); };
   const seekTo = (fraction: number) => { const v = video.current; if (!v || !Number.isFinite(v.duration)) return; v.currentTime = Math.min(Math.max(fraction, 0), 1) * v.duration; };
   const seekFromPointer = (e: React.PointerEvent<HTMLDivElement>) => { const rect = e.currentTarget.getBoundingClientRect(); seekTo((e.clientX - rect.left) / rect.width); };
@@ -64,10 +76,11 @@ function FileVideo({ src, title, onEnded }: { src: string; title: string; onEnde
   const fullscreen = () => { const el = frame.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.(); };
   const progress = Number.isFinite(duration) && duration > 0 ? (time / duration) * 100 : 0;
   return <div className="player-video" ref={frame}>
-    <video ref={video} src={src} title={title} autoPlay playsInline preload="metadata" onClick={toggle}
+    <video ref={video} src={media.src || undefined} title={title} autoPlay playsInline preload="metadata" onClick={toggle}
       onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
-      onDurationChange={e => setDuration(e.currentTarget.duration)} onEnded={onEnded} onError={() => setFailed(true)} />
-    {failed && <div className="player-video-error">{tr('This video could not be loaded. Check the session link in the admin studio.', 'No se pudo cargar este video. Revisa el enlace de la sesión en el estudio de administración.', 'Dieses Video konnte nicht geladen werden. Prüfe den Link der Einheit im Admin-Studio.')}</div>}
+      onDurationChange={e => setDuration(e.currentTarget.duration)} onEnded={onEnded} onError={handleError}
+      onLoadedMetadata={e => { if (resumeAt.current) { e.currentTarget.currentTime = resumeAt.current; resumeAt.current = 0; } }} />
+    {(failed || media.failed) && <div className="player-video-error">{tr('This video could not be loaded. Check the session link in the admin studio.', 'No se pudo cargar este video. Revisa el enlace de la sesión en el estudio de administración.', 'Dieses Video konnte nicht geladen werden. Prüfe den Link der Einheit im Admin-Studio.')}</div>}
     <div className="player-controls live">
       <button type="button" onClick={toggle} aria-label={paused ? tr('Play', 'Reproducir', 'Abspielen') : tr('Pause', 'Pausar', 'Pausieren')}>{paused ? <Play /> : <Pause />}</button>
       <div className="player-progress" role="slider" tabIndex={0} aria-label={tr('Seek', 'Buscar', 'Spulen')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} onPointerDown={seekFromPointer} onKeyDown={seekWithKeys}><span style={{ width: `${progress}%` }} /></div>

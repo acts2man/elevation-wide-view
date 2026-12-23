@@ -121,7 +121,10 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  const savedLanguageRef=useRef<string|null>(null);
  useEffect(()=>{savedLanguageRef.current=localStorage.getItem('elevation-language')},[]);
 
+ // Session titles and media are only returned to signed-in accounts, so they are loaded again after sign-in.
+ const [sessionsFor,setSessionsFor]=useState<string|null>(null);
  const loadAll=async()=>{
+  const {data:{session}}=await supabase.auth.getSession();
   const [{data:courseRows,error:courseErr},{data:mediaRows,error:mediaErr},{data:categoryRows,error:categoryErr}]=await Promise.all([
    supabase.from('courses').select('*').order('created_at',{ascending:true}),
    supabase.from('session_media').select('*'),
@@ -135,6 +138,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    return next;
   });
   if(!courseErr)setCoursesLoaded(true);
+  setSessionsFor(session?.user.id??null);
  };
  useEffect(()=>{
   loadAll();
@@ -142,6 +146,9 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   window.addEventListener('focus',loadAll);
   return ()=>{window.clearInterval(interval);window.removeEventListener('focus',loadAll)};
  },[]);
+
+ const userId=user?.id;
+ useEffect(()=>{if(!userId)return;const t=window.setTimeout(loadAll,0);return ()=>window.clearTimeout(t)},[userId]);
 
  const applyProfileRow=(row:{role?:string|null;full_name?:string|null;avatar_url?:string|null;language?:string|null}|null)=>{
   const r:Role=row?.role==='admin'?'admin':'member';
@@ -388,6 +395,6 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
 
  const labels={close:tr('Close','Cerrar','Schließen'),sidebar:tr('Menu','Menú','Menü'),sidebarDescription:tr('Displays the menu.','Muestra el menú.','Zeigt das Menü an.'),toggleSidebar:tr('Show or hide the menu','Mostrar u ocultar el menú','Menü ein- oder ausblenden')};
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded,saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}
