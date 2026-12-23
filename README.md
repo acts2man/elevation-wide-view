@@ -5,7 +5,8 @@ A multilingual site with a public ministry website, member learning room, and ad
 ## Experiences
 
 - `/`: Public site, study approach, membership options (everything is free), language selection, and teacher biography.
-- `/studies`: Searchable course library with category filters.
+- `/studies`: Searchable course library with category filters. Studies marked "In preparation" are only listed for signed-in members and administrators.
+- `/robots.txt`, `/sitemap.xml`: Generated from `app/robots.ts` and `app/sitemap.ts`. The picture shown when a link is shared is `app/opengraph-image.jpg`.
 - `/contact`: Multilingual contact form. Messages are saved to `contact_messages` and emailed through the `send-contact-message` Supabase edge function (Resend, from Elevation Bible Study); the sender gets a confirmation email.
 - `/signup`, `/login`: Members create their own account (name, email, password) and sign in. New accounts confirm their email first; the link lands on `/auth/confirm`, and the confirmation email can be re-sent from the sign-up and sign-in screens. "Forgot password?" on `/login` swaps the panel to a reset form and emails a link to `/reset-password`, where the member sets a new password and is signed out to log in again. The confirmation and reset emails are branded and sent by the `send-auth-email` edge function through Resend; setup notes are in `supabase/email-templates/`.
 - `/member`: Member overview with real progress, notes and a weekly rhythm built from completed sessions.

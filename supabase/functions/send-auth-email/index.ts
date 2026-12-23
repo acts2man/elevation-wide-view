@@ -68,10 +68,10 @@ const COPY: Record<Kind, Record<Lang, { subject: string; badge: string; heading:
       note: "Dein Konto und dein Passwort sind unverändert. Wenn du das nicht warst, kannst du diese E-Mail ignorieren.", fallback: "Wenn die Schaltfläche nicht funktioniert, füge diesen Link in deinen Browser ein:" },
   },
 };
-const FOOTER: Record<Lang, [string, string]> = {
-  en: ["These emails aren’t monitored. To reach us, just hit reply or email", "These emails aren't monitored. To reach us, just hit reply or email"],
-  es: ["Estos correos no se supervisan. Para contactarnos, simplemente responde o escribe a", "Estos correos no se supervisan. Para contactarnos, simplemente responde o escribe a"],
-  de: ["Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an", "Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an"],
+const FOOTER: Record<Lang, string> = {
+  en: "Questions? Just reply to this email or write to",
+  es: "¿Preguntas? Responde a este correo o escribe a",
+  de: "Fragen? Antworte einfach auf diese E-Mail oder schreibe an",
 };
 
 function buildEmail(kind: Kind, lang: Lang, name: string, link: string, secondLink = "") {
@@ -100,10 +100,10 @@ ${second}<div style="background:${C.soft};border-left:4px solid ${C.accent};padd
 <p style="margin:0 0 36px;font-size:12px;line-height:1.6;color:${C.muted};">${esc(t.fallback)}<br><a href="${esc(link)}" style="color:#2c4634;word-break:break-all;">${esc(link)}</a></p>
 </td></tr>
 <tr><td style="background:${C.primary};padding:26px 36px;font-family:${FONT};font-size:12px;line-height:1.7;color:#c9d3d8;">
-${esc(FOOTER[lang][0])} <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.<br><span style="color:#98acb0;">Elevation Bible Study</span>
+${esc(FOOTER[lang])} <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.<br><span style="color:#98acb0;">Elevation Bible Study</span>
 </td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${heading}\n\n${t.body}\n\n${link}\n\n${t.second && secondLink ? `${t.second.text} ${t.second.button}: ${secondLink}\n\n` : ""}${t.note}\n\n---\n${FOOTER[lang][1]} ${REPLY_TO}.`;
+  const text = `${heading}\n\n${t.body}\n\n${link}\n\n${t.second && secondLink ? `${t.second.text} ${t.second.button}: ${secondLink}\n\n` : ""}${t.note}\n\n---\n${FOOTER[lang]} ${REPLY_TO}.`;
   return { subject: t.subject, html, text };
 }
 
@@ -123,6 +123,8 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
+    // Honeypot on the sign-up form: people never see this field. Pretend success so bots learn nothing.
+    if (typeof body.topic === "string" && body.topic.trim()) return json({ ok: true });
     const action = body.action;
     if (action !== "recovery" && action !== "signup" && action !== "resend") return json({ error: "Invalid request." }, 400);
     const email = String(body.email ?? "").trim().toLowerCase();
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
     let origin: URL;
     try { origin = new URL(String(body.origin ?? "")); } catch { return json({ error: "Invalid request." }, 400); }
     if (origin.protocol !== "https:" && origin.protocol !== "http:") return json({ error: "Invalid request." }, 400);
-    if (action === "signup" && (password.length < 6 || password.length > 72 || !name)) return json({ error: "Please enter your name and a password of at least 6 characters.", code: "weak_password" }, 400);
+    if (action === "signup" && (password.length < 8 || password.length > 72 || !name)) return json({ error: "Please enter your name and a password of at least 8 characters.", code: "weak_password" }, 400);
 
     const apiKey = Deno.env.get("RESEND_API_KEY");
     const supaUrl = Deno.env.get("SUPABASE_URL");

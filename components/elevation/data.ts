@@ -22,6 +22,8 @@ export const lessonAudioName = (course: Course, index: number) => (course.audioN
 /** Courses come from Supabase (see ElevationProvider); nothing is bundled with the site. */
 export const initialCourses: Course[] = [];
 /** An error whose message is already written for the person, in their language. Any other error gets a generic message. */
+/** Progress keys are `<study id>-<session index>`. Study ids can contain dashes themselves, so only the last number is cut off. */
+export const studyOfKey=(key:string)=>key.replace(/-\d+$/,'');
 export class FriendlyError extends Error {}
 export type Profile = { fullName: string; avatarUrl: string; language: Language | null };
 /** Two-letter initials from a display name, falling back to the email. */

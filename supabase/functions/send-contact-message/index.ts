@@ -35,15 +35,15 @@ const TOPICS: Record<string, Record<Lang, string>> = {
   general: { en: "Something else", es: "Otro tema", de: "Ein anderes Anliegen" },
 };
 
-const notMonitored = (lang: Lang) => ({
-  en: `These emails aren’t monitored. To reach us, just hit reply or email <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
-  es: `Estos correos no se supervisan. Para contactarnos, simplemente responde o escribe a <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
-  de: `Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
+const footerHtml = (lang: Lang) => ({
+  en: `Questions? Just reply to this email or write to <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
+  es: `¿Preguntas? Responde a este correo o escribe a <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
+  de: `Fragen? Antworte einfach auf diese E-Mail oder schreibe an <a href="mailto:${REPLY_TO}" style="color:${C.accent};">${REPLY_TO}</a>.`,
 }[lang]);
-const notMonitoredText = (lang: Lang) => ({
-  en: `These emails aren't monitored. To reach us, just hit reply or email ${REPLY_TO}.`,
-  es: `Estos correos no se supervisan. Para contactarnos, simplemente responde o escribe a ${REPLY_TO}.`,
-  de: `Diese E-Mails werden nicht überwacht. Antworte einfach auf diese E-Mail oder schreibe an ${REPLY_TO}.`,
+const footerText = (lang: Lang) => ({
+  en: `Questions? Just reply to this email or write to ${REPLY_TO}.`,
+  es: `¿Preguntas? Responde a este correo o escribe a ${REPLY_TO}.`,
+  de: `Fragen? Antworte einfach auf diese E-Mail oder schreibe an ${REPLY_TO}.`,
 }[lang]);
 
 function shell(opts: { preheader: string; badge: string; heading: string; content: string; lang: Lang }) {
@@ -63,7 +63,7 @@ function shell(opts: { preheader: string; badge: string; heading: string; conten
 ${opts.content}
 </td></tr>
 <tr><td style="background:${C.primary};padding:26px 36px;font-family:${FONT};font-size:12px;line-height:1.7;color:#c9d3d8;">
-${notMonitored(opts.lang)}<br><span style="color:#98acb0;">Elevation Bible Study</span>
+${footerHtml(opts.lang)}<br><span style="color:#98acb0;">Elevation Bible Study</span>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -82,7 +82,7 @@ ${row("From", esc(d.name))}${row("Email", `<a href="mailto:${esc(d.email)}" styl
 <div style="background:${C.soft};border-left:4px solid ${C.accent};padding:16px 18px;border-radius:0 6px 6px 0;font-size:15px;line-height:1.7;color:${C.ink};white-space:pre-wrap;">${esc(d.message)}</div>
 <div style="margin:28px 0 36px;"><a href="mailto:${esc(d.email)}?subject=${encodeURIComponent("Re: " + topicLabel)}" style="display:inline-block;background:${C.primary};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:14px 26px;border-radius:6px;">Reply to ${esc(first)}</a></div>`;
   const html = shell({ preheader: `${d.name}: ${d.message.slice(0, 90)}`, badge: "New message", heading: `${first} wrote in.`, content, lang: "en" });
-  const text = `New message — Elevation Bible Study\n\nFrom: ${d.name}\nEmail: ${d.email}\nTopic: ${topicLabel}\nLanguage: ${d.lang.toUpperCase()}\n\n${d.message}\n\n---\n${notMonitoredText("en")}`;
+  const text = `New message — Elevation Bible Study\n\nFrom: ${d.name}\nEmail: ${d.email}\nTopic: ${topicLabel}\nLanguage: ${d.lang.toUpperCase()}\n\n${d.message}\n\n---\n${footerText("en")}`;
   return { subject, html, text };
 }
 
@@ -134,7 +134,7 @@ function confirmationEmail(d: { name: string; message: string; lang: Lang }) {
 <div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:${C.accent};font-weight:700;margin:0 0 14px;">${esc(t.valuesTitle)}</div>${values}
 <div style="font-family:Georgia,'Playfair Display',serif;font-style:italic;font-size:14px;color:#c9d3d8;margin-top:8px;">${esc(t.verse)}</div></div>`;
   const html = shell({ preheader: t.preheader, badge: t.badge, heading: t.heading(first), content, lang: d.lang });
-  const text = `${t.heading(first)}\n\n${t.intro}\n\n${d.message}\n\n${t.nextTitle}:\n${t.steps.map(([a, b], i) => `${i + 1}. ${a} ${b}`).join("\n")}\n\n---\n${notMonitoredText(d.lang)}`;
+  const text = `${t.heading(first)}\n\n${t.intro}\n\n${d.message}\n\n${t.nextTitle}:\n${t.steps.map(([a, b], i) => `${i + 1}. ${a} ${b}`).join("\n")}\n\n---\n${footerText(d.lang)}`;
   return { subject: t.subject, html, text };
 }
 
