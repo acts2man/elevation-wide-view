@@ -21,6 +21,8 @@ export const lessonAudio = (course: Course, index: number) => (course.audio?.[in
 export const lessonAudioName = (course: Course, index: number) => (course.audioNames?.[index] ?? '').trim();
 /** Courses come from Supabase (see ElevationProvider); nothing is bundled with the site. */
 export const initialCourses: Course[] = [];
+/** An error whose message is already written for the person, in their language. Any other error gets a generic message. */
+export class FriendlyError extends Error {}
 export type Profile = { fullName: string; avatarUrl: string; language: Language | null };
 /** Two-letter initials from a display name, falling back to the email. */
 export const initialsFor = (name: string | null | undefined, email: string | null | undefined) => {

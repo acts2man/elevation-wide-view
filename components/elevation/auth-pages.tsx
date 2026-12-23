@@ -25,7 +25,7 @@ export function AuthArt() {
         </h2>
         <p>{tr('A place to slow down, open the Word, and see with a little more clarity.', 'Un lugar para hacer una pausa, abrir la Palabra y ver con más claridad.', 'Ein Ort, um innezuhalten, das Wort zu öffnen und klarer zu sehen.')}</p>
       </div>
-      <p>“Rightly dividing the word of truth.”<br />2 Timothy 2:15 · KJV</p>
+      <p>{tr('“Rightly dividing the word of truth.”', '«Que usa bien la palabra de verdad».', '„Das Wort der Wahrheit recht teilen.“')}<br />{tr('2 Timothy 2:15 · KJV', '2 Timoteo 2:15', '2. Timotheus 2:15')}</p>
     </div>
   );
 }
@@ -79,7 +79,7 @@ type ResetPhase = 'checking' | 'ready' | 'invalid' | 'done';
  * they set a new password here, are signed out, and sign in again with it.
  */
 export function ResetPasswordPage() {
-  const { tr } = useElevation();
+  const { tr, lang } = useElevation();
   const router = useRouter();
   const [phase, setPhase] = useState<ResetPhase>('checking');
   const [linkError, setLinkError] = useState('');
@@ -205,9 +205,10 @@ export function ResetPasswordPage() {
             <Eyebrow>{tr('Reset password', 'Restablecer contraseña', 'Passwort zurücksetzen')}</Eyebrow>
             <h1>{tr('This link has expired.', 'Este enlace ha caducado.', 'Dieser Link ist abgelaufen.')}</h1>
             <p>{tr('Reset links work once and only for a short time. Request a new one and open it in the same browser you used to ask for it.', 'Los enlaces de restablecimiento funcionan una sola vez y por poco tiempo. Solicita uno nuevo y ábrelo en el mismo navegador desde el que lo pediste.', 'Zurücksetzen-Links funktionieren nur einmal und nur kurze Zeit. Fordere einen neuen an und öffne ihn im selben Browser, in dem du ihn angefordert hast.')}</p>
-            {linkError && <p className="auth-error">{linkError}</p>}
+            {/* Supabase only writes this detail in English; the text above already says what to do. */}
+            {linkError && lang === 'en' && <p className="auth-error">{linkError}</p>}
             <Link className="button dark" href="/login?forgot=1">{tr('Request a new link', 'Solicitar un nuevo enlace', 'Neuen Link anfordern')}<ArrowRight /></Link>
-            <p className="small-note"><ShieldCheck />{tr('Remembered it?', '¿Lo recordaste?', 'Wieder eingefallen?')} <Link href="/login">{tr('Sign in', 'Iniciar sesión', 'Anmelden')}</Link></p>
+            <p className="small-note"><ShieldCheck />{tr('Remembered it?', '¿La recordaste?', 'Wieder eingefallen?')} <Link href="/login">{tr('Sign in', 'Iniciar sesión', 'Anmelden')}</Link></p>
           </div>
         )}
         {phase === 'ready' && (

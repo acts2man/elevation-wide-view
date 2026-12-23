@@ -2,12 +2,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Toaster } from '@/components/ui/sonner';
-import { useRouter } from 'next/navigation';
+import { LabelsContext } from '@/components/ui/labels';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { RECOVERY_FLAG } from '@/lib/supabase/auth-urls';
 import { uploadWithProgress } from '@/lib/supabase/upload';
 import { toast } from 'sonner';
-import { initialCourses, DEFAULT_CATEGORIES, pick, type Category, type Course, type Language, type Localized, type Profile } from './data';
+import { FriendlyError, initialCourses, DEFAULT_CATEGORIES, pick, type Category, type Course, type Language, type Localized, type Profile } from './data';
 
 type Note = { id: string; course: string; lesson: number; text: string };
 type ProfilePatch = { fullName?: string; language?: Language | null };
@@ -27,6 +28,13 @@ type State = {
 };
 const Context=createContext<State|null>(null);
 const PLACEHOLDER_TITLE:Localized=['New session','Nueva sesión','Neue Einheit'];
+/** Browser-tab titles by route; every other route uses DEFAULT_PAGE_TITLE. The English ones match each page's metadata. */
+const DEFAULT_PAGE_TITLE:Localized=['Elevation Bible Study — The Thousand-Foot View','Elevation Bible Study — La perspectiva desde lo alto','Elevation Bible Study — Der Blick aus der Höhe'];
+const PAGE_TITLES:Record<string,Localized>={
+ '/contact':['Contact','Contacto','Kontakt'],
+ '/auth/confirm':['Confirm your email','Confirma tu correo','Bestätige deine E-Mail'],
+ '/reset-password':['Set a new password','Crea una nueva contraseña','Neues Passwort festlegen'],
+};
 const EMPTY_PROFILE:Profile={fullName:'',avatarUrl:'',language:null};
 
 type CourseRow = { id:string; title_en:string; title_es?:string|null; title_de?:string|null; subtitle_en?:string|null; subtitle_es?:string|null; subtitle_de?:string|null; description_en?:string|null; description_es?:string|null; description_de?:string|null; theme:string; category:string; status:string; lesson_count:number };
@@ -66,7 +74,9 @@ function applySessionRows(courses:Course[],rows:SessionRow[]):Course[]{
   const lessons=c.lessons.map((l,i)=>{
    const r=rows.get(i);if(!r)return l;
    const a=[...l] as Localized;
-   if(r.title_en)a[0]=r.title_en;if(r.title_es)a[1]=r.title_es;if(r.title_de)a[2]=r.title_de;
+   // A session that isn't translated yet shows its English title, not the "New session" placeholder.
+   if(r.title_en){a[0]=r.title_en;a[1]=r.title_en;a[2]=r.title_en}
+   if(r.title_es)a[1]=r.title_es;if(r.title_de)a[2]=r.title_de;
    return a;
   });
   const videos=c.lessons.map((_,i)=>rows.get(i)?.video_url??'');
@@ -94,6 +104,7 @@ function dataUrlToBlob(dataUrl:string):{blob:Blob;ext:string}{
 export function ElevationProvider({children}:{children:ReactNode}) {
  const supabase=supabaseBrowser();
  const router=useRouter();
+ const path=usePathname();
  const [lang,setLanguage]=useState<Language>('en');
  const [courses,setCourses]=useState(initialCourses);
  const [user,setUser]=useState<User|null>(null);
@@ -181,7 +192,17 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   return ()=>sub.subscription.unsubscribe();
  },[]);
 
- useEffect(()=>{document.documentElement.lang=lang},[lang]);
+ useEffect(()=>{
+  document.documentElement.lang=lang;
+  const page=PAGE_TITLES[path];
+  const title=page?`${pick(page,lang)} | Elevation Bible Study`:pick(DEFAULT_PAGE_TITLE,lang);
+  // Next.js writes the page's English title into <head> at its own pace (after this effect on a first load), so put ours back whenever it does.
+  const apply=()=>{if(document.title!==title)document.title=title};
+  apply();
+  const observer=new MutationObserver(apply);
+  observer.observe(document.head,{childList:true,subtree:true,characterData:true});
+  return ()=>observer.disconnect();
+ },[lang,path]);
  const setLang=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v};
  const tr=(en:string,es:string,de:string)=>pick([en,es,de],lang);
 
@@ -225,8 +246,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
  const uploadAvatar=async(file:File)=>{
   if(!user)throw new Error('Not signed in');
-  if(!file.type.startsWith('image/'))throw new Error('Please choose an image file.');
-  if(file.size>5*1024*1024)throw new Error('Please choose an image under 5 MB.');
+  if(!file.type.startsWith('image/'))throw new FriendlyError(tr('Please choose an image file.','Elige un archivo de imagen.','Bitte wähle eine Bilddatei.'));
+  if(file.size>5*1024*1024)throw new FriendlyError(tr('Please choose an image under 5 MB.','Elige una imagen de menos de 5 MB.','Bitte wähle ein Bild unter 5 MB.'));
   const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
   const path=`${user.id}/avatar-${Date.now()}.${ext}`;
   const {error:uploadError}=await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,cacheControl:'3600'});
@@ -251,6 +272,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
  const changePassword=async(password:string)=>{
   const {error}=await supabase.auth.updateUser({password});
+  if(error?.code==='same_password')throw new FriendlyError(tr('Choose a password you haven’t used before.','Elige una contraseña que no hayas usado antes.','Wähle ein Passwort, das du noch nicht verwendet hast.'));
+  if(error?.code==='weak_password')throw new FriendlyError(tr('That password is too easy to guess. Try a longer one.','Esa contraseña es demasiado fácil de adivinar. Prueba una más larga.','Dieses Passwort ist zu leicht zu erraten. Versuche ein längeres.'));
   if(error)throw error;
  };
  const saveCourseTitle=async(courseId:string,language:Language,title:string)=>{
@@ -371,6 +394,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   }finally{setSavingSession(false)}
  };
 
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}>{children}<Toaster position="bottom-right" richColors /></Context.Provider>
+ const labels={close:tr('Close','Cerrar','Schließen'),sidebar:tr('Menu','Menú','Menü'),sidebarDescription:tr('Displays the menu.','Muestra el menú.','Zeigt das Menü an.'),toggleSidebar:tr('Show or hide the menu','Mostrar u ocultar el menú','Menü ein- oder ausblenden')};
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),courses,setCourses,saveSession,savingSession,addSession,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}

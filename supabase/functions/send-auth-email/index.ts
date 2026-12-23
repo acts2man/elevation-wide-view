@@ -26,6 +26,7 @@ const HEAD_FONT = "'Manrope',Helvetica,Arial,sans-serif";
 
 type Lang = "en" | "es" | "de";
 type Kind = "recovery" | "signup";
+const TAGLINE: Record<Lang, string> = { en: "The Thousand-Foot View", es: "La perspectiva desde lo alto", de: "Der Blick aus der Höhe" };
 
 const COPY: Record<Kind, Record<Lang, { subject: string; badge: string; heading: (n: string) => string; body: string; button: string; note: string; fallback: string; preheader: string }>> = {
   recovery: {
@@ -69,7 +70,7 @@ function buildEmail(kind: Kind, lang: Lang, name: string, link: string) {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(20,37,46,0.08);">
 <tr><td style="background:${C.primary};background-image:linear-gradient(135deg,${C.primary},${C.primaryDark});padding:30px 36px;border-bottom:3px solid ${C.accent};">
 <div style="font-family:${HEAD_FONT};font-size:22px;font-weight:700;letter-spacing:-.01em;color:${C.accent};">Elevation Bible Study</div>
-<div style="font-family:${FONT};font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#c9d3d8;margin-top:6px;">The Thousand-Foot View</div>
+<div style="font-family:${FONT};font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#c9d3d8;margin-top:6px;">${TAGLINE[lang]}</div>
 </td></tr>
 <tr><td style="padding:36px 36px 8px;font-family:${FONT};color:${C.ink};">
 <span style="display:inline-block;background:${C.accent};color:${C.primary};font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">${esc(t.badge)}</span>
