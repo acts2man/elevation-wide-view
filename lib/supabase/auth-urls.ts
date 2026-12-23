@@ -38,16 +38,19 @@ export const resendConfirmation = (email: string, language?: string) => sendAuth
 
 /**
  * Verifies a one-time token from an account email (?token_hash=…&type=…). Memoised per token so React
- * StrictMode's double effect (dev) or a re-render can't spend the one-time token twice.
+ * StrictMode's double effect (dev) or a re-render can't spend the one-time token twice. A failure that isn't about
+ * the token itself (no connection, too many requests) is forgotten, so it can be tried again.
  */
-const verifications = new Map<string, Promise<{ ok: boolean }>>();
+const verifications = new Map<string, Promise<{ ok: boolean; expired: boolean }>>();
 export function verifyEmailToken(tokenHash: string, type: 'signup' | 'recovery' | 'magiclink' | 'email') {
   const key = `${type}:${tokenHash}`;
   let p = verifications.get(key);
   if (!p) {
     p = supabaseBrowser().auth.verifyOtp({ token_hash: tokenHash, type }).then(({ error }) => {
       if (error) console.error(error);
-      return { ok: !error };
+      const expired = error?.code === 'otp_expired' || error?.status === 403;
+      if (error && !expired) verifications.delete(key);
+      return { ok: !error, expired };
     });
     verifications.set(key, p);
   }
