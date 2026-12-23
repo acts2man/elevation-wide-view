@@ -22,6 +22,8 @@ export async function sendAuthEmail(input: {
   language?: string;
   name?: string;
   password?: string;
+  /** The sign-up form's honeypot field: empty for people. */
+  topic?: string;
 }): Promise<AuthEmailResult> {
   const { error } = await supabaseBrowser().functions.invoke('send-auth-email', {
     body: { ...input, email: input.email.trim(), origin: window.location.origin },

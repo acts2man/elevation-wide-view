@@ -22,7 +22,7 @@ type State = {
  saveSession:(courseId:string,index:number|'new',patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
  deleteSession:(courseId:string,index:number)=>Promise<void>; deleteStudy:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
  categories:Category[]; addCategory:(name:string)=>Promise<string>; deleteCategory:(id:string)=>Promise<void>;
- coursesLoaded:boolean; saveCourseTitle:(courseId:string,language:Language,title:string)=>Promise<void>;
+ coursesLoaded:boolean; /** The signed-in member's own progress and notes have arrived (or nobody is signed in). */ memberLoaded:boolean; saveCourseTitle:(courseId:string,language:Language,title:string)=>Promise<void>;
  user:User|null; role:Role; profile:Profile; signOut:()=>Promise<void>;
  updateProfile:(patch:ProfilePatch)=>Promise<void>; uploadAvatar:(file:File)=>Promise<void>; removeAvatar:()=>Promise<void>; changePassword:(password:string)=>Promise<void>;
  completed:string[]; completedAt:Record<string,string>; complete:(key:string)=>void; notes:Note[]; saveNote:(note:Note)=>void;
@@ -145,7 +145,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
  useEffect(()=>{
   loadAll();
-  const interval=window.setInterval(loadAll,20000);
+  // Coming back to the tab refreshes it too, so a page left open in the background doesn't need to.
+  const interval=window.setInterval(()=>{if(document.visibilityState==='visible')loadAll()},120000);
   window.addEventListener('focus',loadAll);
   return ()=>{window.clearInterval(interval);window.removeEventListener('focus',loadAll)};
  },[]);
@@ -162,6 +163,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   // A saved account language applies on devices that haven't picked one themselves yet.
   if(language&&!savedLanguageRef.current)setLanguage(language);
  };
+ const [sessionChecked,setSessionChecked]=useState(false);
+ const [ownDataFor,setOwnDataFor]=useState<string|null>(null);
  const loadOwnData=async(uid:string)=>{
   const [{data:profileRow},{data:progress},{data:noteRows}]=await Promise.all([
    supabase.from('profiles').select('role,full_name,avatar_url,language').eq('id',uid).single(),
@@ -174,10 +177,11 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    setCompletedAt(Object.fromEntries(progress.map(p=>[`${p.course_id}-${p.lesson_index}`,p.completed_at as string])));
   }
   if(noteRows)setNotes(noteRows.filter(n=>n.text).map(n=>({id:`${n.course_id}-${n.lesson_index}`,course:n.course_id,lesson:n.lesson_index,text:n.text})));
+  setOwnDataFor(uid);
  };
  useEffect(()=>{
   supabase.auth.getSession().then(({data})=>{
-   const u=data.session?.user??null;setUser(u);
+   const u=data.session?.user??null;setUser(u);setSessionChecked(true);
    if(u)loadOwnData(u.id);
   });
   const {data:sub}=supabase.auth.onAuthStateChange((event,session)=>{
@@ -190,7 +194,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    if(event==='SIGNED_OUT')sessionStorage.removeItem(RECOVERY_FLAG);
    const u=session?.user??null;setUser(u);
    if(u)loadOwnData(u.id);
-   else{setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
+   else{setOwnDataFor(null);setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
   });
   return ()=>sub.subscription.unsubscribe();
  },[]);
@@ -207,7 +211,11 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   observer.observe(document.head,{childList:true,subtree:true,characterData:true});
   return ()=>observer.disconnect();
  },[lang,path,notFound]);
- const setLang=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v};
+ const setLang=(v:Language)=>{
+  setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v;
+  // Signed in: also remember it on the account, for the member's other devices.
+  if(user&&profile.language!==v)updateProfile({language:v}).catch(err=>console.error(err));
+ };
  const tr=(en:string,es:string,de:string)=>pick([en,es,de],lang);
 
  const complete=(key:string)=>{
@@ -245,6 +253,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   if(patch.language!==undefined)row.language=patch.language;
   const {error}=await supabase.from('profiles').update(row).eq('id',user.id);
   if(error)throw error;
+  if(patch.language&&patch.language!==lang){setLanguage(patch.language);localStorage.setItem('elevation-language',patch.language);savedLanguageRef.current=patch.language}
   if(patch.fullName!==undefined)await supabase.auth.updateUser({data:{full_name:patch.fullName.trim()}});
   setProfile(p=>({...p,...(patch.fullName!==undefined?{fullName:patch.fullName.trim()}:{}),...(patch.language!==undefined?{language:patch.language}:{})}));
  };
@@ -416,6 +425,6 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  };
 
  const labels={close:tr('Close','Cerrar','Schließen'),sidebar:tr('Menu','Menú','Menü'),sidebarDescription:tr('Displays the menu.','Muestra el menú.','Zeigt das Menü an.'),toggleSidebar:tr('Show or hide the menu','Mostrar u ocultar el menú','Menü ein- oder ausblenden')};
- return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),setNotFound,courses,setCourses,saveSession,savingSession,deleteSession,deleteStudy,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
+ return <Context.Provider value={{lang,setLang,tr,tx:(t)=>pick(t,lang),setNotFound,courses,setCourses,saveSession,savingSession,deleteSession,deleteStudy,saveStudy,categories,addCategory,deleteCategory,coursesLoaded:coursesLoaded&&(!userId||sessionsFor===userId),memberLoaded:sessionChecked&&(!userId||ownDataFor===userId),saveCourseTitle,user,role,profile,signOut,updateProfile,uploadAvatar,removeAvatar,changePassword,completed,completedAt,complete,notes,saveNote}}><LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider><Toaster position="bottom-right" richColors containerAriaLabel={tr('Notifications','Notificaciones','Benachrichtigungen')} /></Context.Provider>
 }
 export function useElevation(){const context=useContext(Context);if(!context)throw new Error('ElevationProvider is required');return context}

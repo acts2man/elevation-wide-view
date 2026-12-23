@@ -9,7 +9,7 @@ import { PublicHeader, Eyebrow } from './shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { RECOVERY_FLAG, readUrlAuthError, readEmailToken, verifyEmailToken, resendConfirmation } from '@/lib/supabase/auth-urls';
 
-const MIN_PASSWORD = 6; // matches the sign-up form and Settings
+export const MIN_PASSWORD = 8; // matches the sign-up form and Settings
 
 /** Left-hand artwork panel shared by every account screen. */
 export function AuthArt() {

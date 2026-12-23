@@ -161,7 +161,7 @@
 .lesson-player>img.custom-poster{object-fit:contain;object-position:center;background:#0b171e}
 
 .auth-field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500;color:#526e43;margin-bottom:16px}
-.auth-field input{height:45px;font-size:14px;border-radius:6px;border-color:#d6dfd7}
+.auth-field small{font-size:12px}.auth-field input{height:45px;font-size:14px;border-radius:6px;border-color:#d6dfd7}
 .auth-error{color:#b3441f;font-size:13px;margin-bottom:14px}
 .login-form .small-note a{color:#2c4634;font-weight:600;text-decoration:underline}
 
