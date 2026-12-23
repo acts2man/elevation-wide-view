@@ -289,3 +289,15 @@
 .admin-course-actions button:last-child:hover,.table-delete:hover{color:#a5402f}
 .session-table-panel td:last-child>.table-action{display:inline-flex;vertical-align:middle}
 .table-delete{margin-left:12px;padding:5px}
+
+.lesson-language-note{display:flex;align-items:center;gap:9px;margin-top:14px;padding:11px 14px;border-radius:7px;background:#f3ecdc;color:#5f4d26;font-size:14px;line-height:1.5}
+.lesson-language-note svg{width:17px;height:17px;flex:none}
+.media-counts{display:flex;flex-direction:column;gap:5px;margin-left:auto;font-size:13px;color:#4c6350;white-space:nowrap}
+.media-counts li{display:flex;justify-content:space-between;gap:16px}
+.media-languages{display:inline-flex;gap:6px}
+.media-languages .language-tag{display:inline-flex;align-items:center;gap:3px;color:#5d6e64;border-style:dashed;background:transparent}
+.media-languages .language-tag.ready{color:#fff;background:#3d6b5e;border:1px solid #3d6b5e}
+.media-languages .language-tag svg{width:11px;height:11px}
+.editor-fields{display:flex;flex-direction:column;gap:20px;min-width:0;border:0;padding:0;margin:0}
+.editor-fields>label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:500;color:#6b835c}
+.editor-form .filter-tabs svg{width:13px;height:13px}

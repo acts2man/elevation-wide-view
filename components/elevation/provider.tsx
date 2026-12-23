@@ -9,17 +9,19 @@ import { RECOVERY_FLAG } from '@/lib/supabase/auth-urls';
 import { storedMediaPath } from '@/lib/supabase/media';
 import { uploadWithProgress } from '@/lib/supabase/upload';
 import { toast } from 'sonner';
-import { FriendlyError, initialCourses, DEFAULT_CATEGORIES, pick, type Category, type Course, type Language, type Localized, type Profile } from './data';
+import { FriendlyError, initialCourses, DEFAULT_CATEGORIES, LANGUAGES, pick, type Category, type Course, type Language, type Localized, type Profile } from './data';
 
 type Note = { id: string; course: string; lesson: number; text: string };
 type ProfilePatch = { fullName?: string; language?: Language | null };
 type Role = 'admin' | 'member' | null;
-type SessionMediaPatch = { title?: string; videoUrl?: string; videoFile?: File; description?: string; image?: string; audioUrl?: string; audioName?: string };
+/** What changed in one language of a session. A chosen file wins over an address; an empty address removes what was there. */
+export type SessionPatch = { title?: string; description?: string; videoUrl?: string; videoFile?: File; audioUrl?: string; audioFile?: File; image?: string };
+export type SessionPatches = Partial<Record<Language, SessionPatch>>;
 type StudyInput = { id?:string; title:string; description:string; category:string; status:Course['status'] };
 type State = {
  lang:Language; setLang:(v:Language)=>void; tr:(en:string,es:string,de:string)=>string; tx:(t:Localized)=>string; setNotFound:(v:boolean)=>void;
  courses:Course[]; setCourses:React.Dispatch<React.SetStateAction<Course[]>>;
- saveSession:(courseId:string,index:number|'new',patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>Promise<void>; savingSession:boolean;
+ saveSession:(courseId:string,index:number|'new',patches:SessionPatches,onProgress?:(label:string,fraction:number,language:Language)=>void)=>Promise<void>; savingSession:boolean;
  deleteSession:(courseId:string,index:number)=>Promise<void>; deleteStudy:(courseId:string)=>Promise<void>; saveStudy:(input:StudyInput)=>Promise<void>;
  categories:Category[]; addCategory:(name:string)=>Promise<string>; deleteCategory:(id:string)=>Promise<void>;
  coursesLoaded:boolean; /** The signed-in member's own progress and notes have arrived (or nobody is signed in). */ memberLoaded:boolean; saveCourseTitle:(courseId:string,language:Language,title:string)=>Promise<void>;
@@ -62,7 +64,10 @@ function buildCourseFromRow(r:CourseRow,existing?:Course):Course{
  return {id:r.id,title,subtitle,description,count:r.lesson_count,theme:r.theme,category:r.category,status:r.status as Course['status'],lessons,videos:existing?.videos,images:existing?.images,audio:existing?.audio,audioNames:existing?.audioNames,descriptions:existing?.descriptions};
 }
 
-type SessionRow = { course_id:string; lesson_index:number; title_en?:string|null; title_es?:string|null; title_de?:string|null; video_url?:string|null; image_url?:string|null; description_en?:string|null; description_es?:string|null; description_de?:string|null; audio_url?:string|null; audio_name?:string|null };
+type MediaColumn = 'video_url'|'image_url'|'audio_url'|'audio_name';
+/** Media columns without a suffix hold the English version. */
+const mediaColumn=(name:MediaColumn,language:Language)=>language==='en'?name:`${name}_${language}` as const;
+type SessionRow = { course_id:string; lesson_index:number; title_en?:string|null; title_es?:string|null; title_de?:string|null; description_en?:string|null; description_es?:string|null; description_de?:string|null } & Partial<Record<MediaColumn|`${MediaColumn}_es`|`${MediaColumn}_de`,string|null>>;
 
 /** Session titles, video links, graphics, descriptions, and audio all live in Supabase, so every open screen (any tab, any device) sees the same data. */
 function applySessionRows(courses:Course[],rows:SessionRow[]):Course[]{
@@ -82,10 +87,8 @@ function applySessionRows(courses:Course[],rows:SessionRow[]):Course[]{
    if(r.title_es)a[1]=r.title_es;if(r.title_de)a[2]=r.title_de;
    return a;
   });
-  const videos=c.lessons.map((_,i)=>rows.get(i)?.video_url??'');
-  const images=c.lessons.map((_,i)=>rows.get(i)?.image_url??'');
-  const audio=c.lessons.map((_,i)=>rows.get(i)?.audio_url??'');
-  const audioNames=c.lessons.map((_,i)=>rows.get(i)?.audio_name??'');
+  const media=(name:MediaColumn)=>c.lessons.map((_,i)=>LANGUAGES.map(l=>rows.get(i)?.[mediaColumn(name,l)]??'') as Localized);
+  const videos=media('video_url'),images=media('image_url'),audio=media('audio_url'),audioNames=media('audio_name');
   const descriptions=c.lessons.map((_,i)=>{
    const r=rows.get(i);
    return [r?.description_en??'',r?.description_es??'',r?.description_de??''] as Localized;
@@ -362,49 +365,33 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   if(error)throw error;
  };
 
- const saveSession=async(courseId:string,target:number|'new',patch:SessionMediaPatch,onProgress?:(label:string,fraction:number)=>void)=>{
+ const saveSession=async(courseId:string,target:number|'new',patches:SessionPatches,onProgress?:(label:string,fraction:number,language:Language)=>void)=>{
   const index=target==='new'?courses.find(c=>c.id===courseId)?.lessons.length??0:target;
-  if(target!=='new')setCourses(old=>old.map(c=>{
-   if(c.id!==courseId)return c;
-   const lessons=c.lessons.map((l,i)=>{
-    if(i!==index||patch.title===undefined)return l;
-    const a=[...l] as Localized;a[lang==='en'?0:lang==='es'?1:2]=patch.title;return a;
-   });
-   const videos=patch.videoUrl===undefined?c.videos:c.lessons.map((_,i)=>i===index?patch.videoUrl!.trim():(c.videos?.[i]??''));
-   const images=patch.image===undefined?c.images:c.lessons.map((_,i)=>i===index?patch.image!.trim():(c.images?.[i]??''));
-   const audio=patch.audioUrl===undefined?c.audio:c.lessons.map((_,i)=>i===index?patch.audioUrl!.trim():(c.audio?.[i]??''));
-   const audioNames=patch.audioName===undefined?c.audioNames:c.lessons.map((_,i)=>i===index?patch.audioName!.trim():(c.audioNames?.[i]??''));
-   const descriptions=c.lessons.map((_,i)=>(c.descriptions?.[i]??['','',''])as Localized);
-   if(patch.description!==undefined){const d=[...descriptions[index]]as Localized;d[lang==='en'?0:lang==='es'?1:2]=patch.description;descriptions[index]=d;}
-   return {...c,lessons,videos,images,audio,audioNames,descriptions};
-  }));
   setSavingSession(true);
   try{
    const row:Record<string,unknown>={course_id:courseId,lesson_index:index,updated_at:new Date().toISOString()};
-   if(patch.title!==undefined){row[`title_${lang}`]=patch.title;if(target==='new')row.title_en=patch.title}
-   if(patch.videoFile){
-    const ext=patch.videoFile.name.split('.').pop()||'mp4';
-    const path=`${courseId}/${index}-video-${Date.now()}.${ext}`;
-    await uploadWithProgress('session-media',path,patch.videoFile,f=>onProgress?.('video',f));
-    row.video_url=supabase.storage.from('session-media').getPublicUrl(path).data.publicUrl;
-   }else if(patch.videoUrl!==undefined){row.video_url=patch.videoUrl.trim()||null}
-   if(patch.description!==undefined)row[`description_${lang}`]=patch.description;
-   if(patch.image!==undefined){
-    if(patch.image.startsWith('data:')){
-     const {blob,ext}=dataUrlToBlob(patch.image);
-     const path=`${courseId}/${index}-image-${Date.now()}.${ext}`;
-     await uploadWithProgress('session-media',path,blob,f=>onProgress?.('image',f));
-     row.image_url=supabase.storage.from('session-media').getPublicUrl(path).data.publicUrl;
-    }else if(patch.image===''){row.image_url=null}
+   for(const language of LANGUAGES){
+    const patch=patches[language];
+    if(!patch)continue;
+    const upload=async(kind:'video'|'audio'|'image',blob:Blob,ext:string)=>{
+     const path=`${courseId}/${index}-${kind}-${language}-${Date.now()}.${ext}`;
+     await uploadWithProgress('session-media',path,blob,f=>onProgress?.(kind,f,language));
+     return supabase.storage.from('session-media').getPublicUrl(path).data.publicUrl;
+    };
+    const extension=(file:File,fallback:string)=>/\.([a-z0-9]+)$/i.exec(file.name)?.[1]??fallback;
+    if(patch.title!==undefined)row[`title_${language}`]=patch.title;
+    if(patch.description!==undefined)row[`description_${language}`]=patch.description;
+    if(patch.videoFile)row[mediaColumn('video_url',language)]=await upload('video',patch.videoFile,extension(patch.videoFile,'mp4'));
+    else if(patch.videoUrl!==undefined)row[mediaColumn('video_url',language)]=patch.videoUrl.trim()||null;
+    if(patch.image?.startsWith('data:')){const {blob,ext}=dataUrlToBlob(patch.image);row[mediaColumn('image_url',language)]=await upload('image',blob,ext)}
+    else if(patch.image==='')row[mediaColumn('image_url',language)]=null;
+    if(patch.audioFile){
+     row[mediaColumn('audio_url',language)]=await upload('audio',patch.audioFile,extension(patch.audioFile,'mp3'));
+     row[mediaColumn('audio_name',language)]=patch.audioFile.name;
+    }else if(patch.audioUrl===''){row[mediaColumn('audio_url',language)]=null;row[mediaColumn('audio_name',language)]=null}
    }
-   if(patch.audioUrl!==undefined){
-    if(patch.audioUrl.startsWith('data:')){
-     const {blob,ext}=dataUrlToBlob(patch.audioUrl);
-     const path=`${courseId}/${index}-audio-${Date.now()}.${ext}`;
-     await uploadWithProgress('session-media',path,blob,f=>onProgress?.('audio',f));
-     row.audio_url=supabase.storage.from('session-media').getPublicUrl(path).data.publicUrl;row.audio_name=patch.audioName??null;
-    }else if(patch.audioUrl===''){row.audio_url=null;row.audio_name=null}
-   }
+   // Every session needs an English title: it is what the other languages show until they have their own.
+   if(target==='new'&&!row.title_en)row.title_en=row.title_es||row.title_de;
    let count=0;
    if(target==='new'){
     // The study may have grown or shrunk during a long upload, so ask for its current end.
