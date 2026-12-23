@@ -69,6 +69,9 @@
 .contact-hero-content h1 { max-width: 800px; margin-top: 23px; font-size: clamp(44px, 5vw, 72px); line-height: 1.1; letter-spacing: -.05em; font-weight: 550; }
 .contact-hero-content h1 em { display: block; font-family: 'Playfair Display', serif; font-weight: 500; color: #e0caa6; line-height: 1.2; margin-top: 4px; }
 .contact-hero-content > p { font-size: 16px; line-height: 1.85; color: #c3d0d5; max-width: 440px; margin-top: 24px; }
+.not-found-hero { min-height: max(520px, calc(100vh - 300px)); display: flex; align-items: center; }
+.not-found-link { color: #fff; font-size: 15px; font-weight: 550; text-decoration: underline; text-underline-offset: 5px; }
+.not-found-link:hover { color: #e0caa6; }
 .contact-layout { position: relative; display: grid; grid-template-columns: .8fr 1.2fr; align-items: start; gap: 85px; padding-bottom: 95px; }
 .contact-aside { padding-top: 65px; }
 .contact-aside h2 { font-size: 35px; font-weight: 550; line-height: 1.23; max-width: 400px; margin-top: 20px; }

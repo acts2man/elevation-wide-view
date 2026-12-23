@@ -27,6 +27,7 @@ const FONT = "'DM Sans',Helvetica,Arial,sans-serif";
 const HEAD_FONT = "'Manrope',Helvetica,Arial,sans-serif";
 
 type Lang = "en" | "es" | "de";
+const TAGLINE: Record<Lang, string> = { en: "The Thousand-Foot View", es: "La perspectiva desde lo alto", de: "Der Blick aus der Höhe" };
 const TOPICS: Record<string, Record<Lang, string>> = {
   study: { en: "A Bible study question", es: "Una pregunta sobre el estudio bíblico", de: "Eine Frage zum Bibelstudium" },
   membership: { en: "Membership & access", es: "Membresía y acceso", de: "Mitgliedschaft und Zugang" },
@@ -54,7 +55,7 @@ function shell(opts: { preheader: string; badge: string; heading: string; conten
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(20,37,46,0.08);">
 <tr><td style="background:${C.primary};background-image:linear-gradient(135deg,${C.primary},${C.primaryDark});padding:30px 36px;border-bottom:3px solid ${C.accent};">
 <div style="font-family:${HEAD_FONT};font-size:22px;font-weight:700;letter-spacing:-.01em;color:${C.accent};">Elevation Bible Study</div>
-<div style="font-family:${FONT};font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#c9d3d8;margin-top:6px;">The Thousand-Foot View</div>
+<div style="font-family:${FONT};font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#c9d3d8;margin-top:6px;">${TAGLINE[opts.lang]}</div>
 </td></tr>
 <tr><td style="padding:36px 36px 8px;font-family:${FONT};color:${C.ink};">
 <span style="display:inline-block;background:${C.accent};color:${C.primary};font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">${esc(opts.badge)}</span>
@@ -87,7 +88,7 @@ ${row("From", esc(d.name))}${row("Email", `<a href="mailto:${esc(d.email)}" styl
 
 const COPY: Record<Lang, {
   subject: string; badge: string; heading: (n: string) => string; intro: string; yourMessage: string;
-  nextTitle: string; steps: [string, string][]; valuesTitle: string; values: string[]; preheader: string;
+  nextTitle: string; steps: [string, string][]; valuesTitle: string; values: string[]; verse: string; preheader: string;
 }> = {
   en: {
     subject: "We received your message — Elevation Bible Study", badge: "Message received",
@@ -96,6 +97,7 @@ const COPY: Record<Lang, {
     nextTitle: "What happens next",
     steps: [["We read it.", "Every message is read personally."], ["We reply by email.", "Look for a response from this same address — you can reply right here."], ["Keep studying.", "While you wait, explore the studies and see Scripture in context."]],
     valuesTitle: "How we read the Bible", values: ["Context first", "The proper order", "Scripture with Scripture", "History & language"],
+    verse: "“Rightly dividing the word of truth.” — 2 Timothy 2:15",
   },
   es: {
     subject: "Recibimos tu mensaje — Elevation Bible Study", badge: "Mensaje recibido",
@@ -104,6 +106,7 @@ const COPY: Record<Lang, {
     nextTitle: "Qué sigue",
     steps: [["Lo leemos.", "Cada mensaje se lee personalmente."], ["Respondemos por correo.", "Busca la respuesta desde esta misma dirección; puedes responder aquí mismo."], ["Sigue estudiando.", "Mientras esperas, explora los estudios y ve la Escritura en contexto."]],
     valuesTitle: "Cómo leemos la Biblia", values: ["El contexto primero", "El orden correcto", "Escritura con Escritura", "Historia e idioma"],
+    verse: "«Que usa bien la palabra de verdad». — 2 Timoteo 2:15",
   },
   de: {
     subject: "Wir haben deine Nachricht erhalten — Elevation Bible Study", badge: "Nachricht erhalten",
@@ -112,6 +115,7 @@ const COPY: Record<Lang, {
     nextTitle: "Wie es weitergeht",
     steps: [["Wir lesen sie.", "Jede Nachricht wird persönlich gelesen."], ["Wir antworten per E-Mail.", "Achte auf eine Antwort von dieser Adresse – du kannst direkt hier antworten."], ["Studiere weiter.", "Entdecke in der Zwischenzeit die Studien und sieh die Schrift im Zusammenhang."]],
     valuesTitle: "Wie wir die Bibel lesen", values: ["Kontext zuerst", "Die richtige Reihenfolge", "Schrift mit Schrift", "Geschichte und Sprache"],
+    verse: "„Das Wort der Wahrheit recht teilen.“ — 2. Timotheus 2:15",
   },
 };
 
@@ -128,7 +132,7 @@ function confirmationEmail(d: { name: string; message: string; lang: Lang }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 30px;">${steps}</table>
 <div style="background:${C.primary};background-image:linear-gradient(135deg,${C.primary},${C.primaryDark});border-radius:10px;padding:24px 26px;margin:0 0 36px;">
 <div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:${C.accent};font-weight:700;margin:0 0 14px;">${esc(t.valuesTitle)}</div>${values}
-<div style="font-family:Georgia,'Playfair Display',serif;font-style:italic;font-size:14px;color:#c9d3d8;margin-top:8px;">“Rightly dividing the word of truth.” — 2 Timothy 2:15</div></div>`;
+<div style="font-family:Georgia,'Playfair Display',serif;font-style:italic;font-size:14px;color:#c9d3d8;margin-top:8px;">${esc(t.verse)}</div></div>`;
   const html = shell({ preheader: t.preheader, badge: t.badge, heading: t.heading(first), content, lang: d.lang });
   const text = `${t.heading(first)}\n\n${t.intro}\n\n${d.message}\n\n${t.nextTitle}:\n${t.steps.map(([a, b], i) => `${i + 1}. ${a} ${b}`).join("\n")}\n\n---\n${notMonitoredText(d.lang)}`;
   return { subject: t.subject, html, text };

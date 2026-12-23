@@ -25,7 +25,7 @@ export function AuthArt() {
         </h2>
         <p>{tr('A place to slow down, open the Word, and see with a little more clarity.', 'Un lugar para hacer una pausa, abrir la Palabra y ver con más claridad.', 'Ein Ort, um innezuhalten, das Wort zu öffnen und klarer zu sehen.')}</p>
       </div>
-      <p>“Rightly dividing the word of truth.”<br />2 Timothy 2:15 · KJV</p>
+      <p>{tr('“Rightly dividing the word of truth.”', '«Que usa bien la palabra de verdad».', '„Das Wort der Wahrheit recht teilen.“')}<br />{tr('2 Timothy 2:15 · KJV', '2 Timoteo 2:15', '2. Timotheus 2:15')}</p>
     </div>
   );
 }
@@ -82,7 +82,7 @@ type ResetPhase = 'checking' | 'ready' | 'invalid' | 'done';
  * back later (or a mail scanner opening the link first) therefore doesn't use it up.
  */
 export function ResetPasswordPage() {
-  const { tr } = useElevation();
+  const { tr, lang } = useElevation();
   const router = useRouter();
   const [phase, setPhase] = useState<ResetPhase>('checking');
   const [linkError, setLinkError] = useState('');
@@ -221,9 +221,10 @@ export function ResetPasswordPage() {
             <Eyebrow>{tr('Reset password', 'Restablecer contraseña', 'Passwort zurücksetzen')}</Eyebrow>
             <h1>{tr('This link has expired.', 'Este enlace ha caducado.', 'Dieser Link ist abgelaufen.')}</h1>
             <p>{tr('Each reset link works once and only for a short time, and your password hasn’t changed. If you have several reset emails, open the newest one. Otherwise, request a new link.', 'Cada enlace funciona una sola vez y por poco tiempo, y tu contraseña no ha cambiado. Si tienes varios correos de restablecimiento, abre el más reciente. Si no, solicita un nuevo enlace.', 'Jeder Link funktioniert nur einmal und nur kurze Zeit, und dein Passwort ist unverändert. Wenn du mehrere E-Mails zum Zurücksetzen hast, öffne die neueste. Andernfalls fordere einen neuen Link an.')}</p>
-            {linkError && <p className="auth-error">{linkError}</p>}
+            {/* Supabase only writes this detail in English; the text above already says what to do. */}
+            {linkError && lang === 'en' && <p className="auth-error">{linkError}</p>}
             <Link className="button dark" href="/login?forgot=1">{tr('Request a new link', 'Solicitar un nuevo enlace', 'Neuen Link anfordern')}<ArrowRight /></Link>
-            <p className="small-note"><ShieldCheck />{tr('Remembered it?', '¿Lo recordaste?', 'Wieder eingefallen?')} <Link href="/login">{tr('Sign in', 'Iniciar sesión', 'Anmelden')}</Link></p>
+            <p className="small-note"><ShieldCheck />{tr('Remembered it?', '¿La recordaste?', 'Wieder eingefallen?')} <Link href="/login">{tr('Sign in', 'Iniciar sesión', 'Anmelden')}</Link></p>
           </div>
         )}
         {phase === 'ready' && (
