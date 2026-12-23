@@ -124,8 +124,9 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  const [savingSession,setSavingSession]=useState(false);
 
  useEffect(()=>{const saved=localStorage.getItem('elevation-language');if(saved==='en'||saved==='es'||saved==='de')setLanguage(saved)},[]);
- const savedLanguageRef=useRef<string|null>(null);
- useEffect(()=>{savedLanguageRef.current=localStorage.getItem('elevation-language')},[]);
+ /** The account whose saved language is already showing, so reloading the profile never undoes a choice just made. */
+ const languageAppliedFor=useRef<string|null>(null);
+ const showLanguage=(v:Language)=>{setLanguage(v);localStorage.setItem('elevation-language',v)};
 
  // Session titles and media are only returned to signed-in accounts, so they are loaded again after sign-in.
  const [sessionsFor,setSessionsFor]=useState<string|null>(null);
@@ -157,14 +158,14 @@ export function ElevationProvider({children}:{children:ReactNode}) {
  const userId=user?.id;
  useEffect(()=>{if(!userId)return;const t=window.setTimeout(loadAll,0);return ()=>window.clearTimeout(t)},[userId]);
 
- const applyProfileRow=(row:{role?:string|null;full_name?:string|null;avatar_url?:string|null;language?:string|null}|null)=>{
+ const applyProfileRow=(uid:string,row:{role?:string|null;full_name?:string|null;avatar_url?:string|null;language?:string|null}|null)=>{
   const r:Role=row?.role==='admin'?'admin':'member';
   setRole(r);
   document.cookie=`elevation_role=${r}; path=/; max-age=2592000; samesite=lax`;
   const language=row?.language==='en'||row?.language==='es'||row?.language==='de'?row.language:null;
   setProfile({fullName:row?.full_name??'',avatarUrl:row?.avatar_url??'',language});
-  // A saved account language applies on devices that haven't picked one themselves yet.
-  if(language&&!savedLanguageRef.current)setLanguage(language);
+  // Members get the site in the language they chose for their account, whatever this device was showing before.
+  if(language&&languageAppliedFor.current!==uid){languageAppliedFor.current=uid;showLanguage(language)}
  };
  const [sessionChecked,setSessionChecked]=useState(false);
  const [ownDataFor,setOwnDataFor]=useState<string|null>(null);
@@ -174,7 +175,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    supabase.from('member_progress').select('course_id,lesson_index,completed_at').eq('member_id',uid),
    supabase.from('member_notes').select('course_id,lesson_index,text').eq('member_id',uid),
   ]);
-  applyProfileRow(profileRow);
+  applyProfileRow(uid,profileRow);
   if(progress){
    setCompleted(progress.map(p=>`${p.course_id}-${p.lesson_index}`));
    setCompletedAt(Object.fromEntries(progress.map(p=>[`${p.course_id}-${p.lesson_index}`,p.completed_at as string])));
@@ -197,7 +198,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
    if(event==='SIGNED_OUT')sessionStorage.removeItem(RECOVERY_FLAG);
    const u=session?.user??null;setUser(u);
    if(u)loadOwnData(u.id);
-   else{setOwnDataFor(null);setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
+   else{languageAppliedFor.current=null;setOwnDataFor(null);setRole(null);setProfile(EMPTY_PROFILE);setCompleted([]);setCompletedAt({});setNotes([]);document.cookie='elevation_role=; path=/; max-age=0'}
   });
   return ()=>sub.subscription.unsubscribe();
  },[]);
@@ -215,7 +216,8 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   return ()=>observer.disconnect();
  },[lang,path,notFound]);
  const setLang=(v:Language)=>{
-  setLanguage(v);localStorage.setItem('elevation-language',v);savedLanguageRef.current=v;
+  showLanguage(v);
+  if(user)languageAppliedFor.current=user.id;
   // Signed in: also remember it on the account, for the member's other devices.
   if(user&&profile.language!==v)updateProfile({language:v}).catch(err=>console.error(err));
  };
@@ -256,7 +258,7 @@ export function ElevationProvider({children}:{children:ReactNode}) {
   if(patch.language!==undefined)row.language=patch.language;
   const {error}=await supabase.from('profiles').update(row).eq('id',user.id);
   if(error)throw error;
-  if(patch.language&&patch.language!==lang){setLanguage(patch.language);localStorage.setItem('elevation-language',patch.language);savedLanguageRef.current=patch.language}
+  if(patch.language&&patch.language!==lang)showLanguage(patch.language);
   if(patch.fullName!==undefined)await supabase.auth.updateUser({data:{full_name:patch.fullName.trim()}});
   setProfile(p=>({...p,...(patch.fullName!==undefined?{fullName:patch.fullName.trim()}:{}),...(patch.language!==undefined?{language:patch.language}:{})}));
  };

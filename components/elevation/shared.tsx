@@ -8,13 +8,15 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { Progress } from '@/components/ui/progress';
 import { useElevation } from './provider';
 import { useMediaUrl } from '@/lib/supabase/media';
-import { initialsFor, studyOfKey, type Course, type Language } from './data';
+import { initialsFor, studyOfKey, LANGUAGES, LANGUAGE_NAMES, type Course, type Language } from './data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 export function Logo({light=false}:{light?:boolean}){const {tr}=useElevation();return <Link className={`logo ${light?'light':''}`} href="/" aria-label={tr('Elevation Bible Study home','Inicio de Elevation Bible Study','Elevation Bible Study Startseite')}><img src="/images/elevation-logo.png" width="1584" height="396" alt="Elevation Bible Study"/></Link>}
 export function ProfileAvatar({className='',name,email,url}:{className?:string;name?:string|null;email?:string|null;url?:string|null}){const {user,profile}=useElevation();const own=name===undefined&&email===undefined&&url===undefined;const src=own?profile.avatarUrl:url||'';const initials=initialsFor(own?profile.fullName:name,own?user?.email:email);return <Avatar className={`avatar profile-avatar ${className}`}>{src&&<AvatarImage src={src} alt=""/>}<AvatarFallback>{initials}</AvatarFallback></Avatar>}
 /** An uploaded session graphic. Renders nothing until its members-only link is ready. */
 export function SessionImage({url,className}:{url:string;className?:string}){const {src}=useMediaUrl(url);return src?<img src={src} alt="" className={className}/>:null}
 export function LanguagePicker(){const {lang,setLang,tr}=useElevation();return <Select value={lang} onValueChange={v=>setLang(v as Language)}><SelectTrigger className="language-trigger" aria-label={tr('Language','Idioma','Sprache')}><Globe2/><SelectValue/></SelectTrigger><SelectContent><SelectItem value="en">EN</SelectItem><SelectItem value="es">ES</SelectItem><SelectItem value="de">DE</SelectItem></SelectContent></Select>}
+/** All languages side by side, for the member sidebar. The choice is saved to the account. */
+export function SidebarLanguages({onPick}:{onPick:()=>void}){const {lang,setLang,tr}=useElevation();return <div className="side-languages" role="group" aria-label={tr('Language','Idioma','Sprache')}>{LANGUAGES.map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>{setLang(l);onPick()}}>{LANGUAGE_NAMES[l]}</button>)}</div>}
 export function Eyebrow({children,gold=false}:{children:React.ReactNode;gold?:boolean}){return <div className={`eyebrow ${gold?'gold-text':''}`}><span className="rule"/>{children}</div>}
 /** Where "Begin" buttons lead: straight to the first study for members, to sign-up for everyone else. */
 export function useBeginHref(){const {user}=useElevation();return user?'/member/lesson/revelation':'/signup'}
