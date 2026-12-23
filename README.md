@@ -21,7 +21,7 @@ A multilingual site with a public ministry website, member learning room, and ad
 
 ## Data and launch boundary
 
-All data lives in Supabase (project in `.env.local.example`): `courses`, `session_media`, `profiles`, `member_progress`, `member_notes`, and the `session-media` and `avatars` storage buckets. Row Level Security keeps members to their own notes, progress and profile (they cannot change their own role) and lets administrators read all profiles and progress. There is no sample data bundled with the site. Language is a device preference in localStorage, and a signed-in member's saved language applies on new devices. There is no payment collection; contact messages are emailed to the ministry inbox and stored in `contact_messages` (see `supabase/functions/send-contact-message`).
+All data lives in Supabase (project in `.env.local.example`): `courses`, `session_media`, `profiles`, `member_progress`, `member_notes`, and the `session-media` and `avatars` storage buckets. Row Level Security keeps members to their own notes, progress and profile (they cannot change their own role) and lets administrators read all profiles and progress. There is no sample data bundled with the site. Session titles, media addresses and the files in `session-media` are readable by signed-in accounts only: the bucket is private and `lib/supabase/media.ts` exchanges each saved address for a temporary link. Language is a device preference in localStorage, and a signed-in member's saved language applies on new devices. There is no payment collection; contact messages are emailed to the ministry inbox and stored in `contact_messages` (see `supabase/functions/send-contact-message`).
 
 ## Content and imagery
 
